@@ -39,6 +39,18 @@
             </label>
         </div>
         <p class="help">Photo is optional. It shows here and on the packing list for that day.</p>
+        <fieldset>
+            <legend>Same dish on other days</legend>
+            <p class="help">The day above is included. Tick more days to add this same meal and diet there too.</p>
+            <div class="row">
+                @foreach ($days as $number => $label)
+                    <label class="check">
+                        <input type="checkbox" name="also_days[]" value="{{ $number }}" @checked(in_array($number, array_map('intval', (array) old('also_days', [])), true))>
+                        {{ $label }}
+                    </label>
+                @endforeach
+            </div>
+        </fieldset>
         <button type="submit">Add to menu</button>
     </form>
     <div class="week">

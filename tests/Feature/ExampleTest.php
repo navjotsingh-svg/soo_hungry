@@ -14,6 +14,16 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('Privacy Policy')
+            ->assertSee('Terms & Conditions')
+            ->assertSee('Data Deletion');
+    }
+
+    public function test_the_policy_pages_are_public(): void
+    {
+        $this->get('/privacy')->assertOk()->assertSee('Privacy Policy');
+        $this->get('/terms')->assertOk()->assertSee('Terms & Conditions');
+        $this->get('/data-deletion')->assertOk()->assertSee('Please delete my data.');
     }
 }

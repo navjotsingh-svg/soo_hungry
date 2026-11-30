@@ -66,6 +66,39 @@ class TiffinMenuTest extends TestCase
             ->get('/tiffin-menu')->assertNotFound();
     }
 
+    public function test_the_same_breakfast_can_be_added_to_other_days(): void
+    {
+        Storage::fake('public');
+        $world = PilotWorld::merchant('Lets Tiffin', ['tiffin']);
+        $photo = UploadedFile::fake()->image('poha.jpg', 40, 40);
+
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->post('/tiffin-menu', [
+                'day_of_week' => 1,
+                'also_days' => [1, 3, 5],
+                'slot' => 'breakfast',
+                'diet' => 'veg',
+                'name' => 'Poha',
+                'photo' => $photo,
+            ])->assertRedirect('/tiffin-menu')
+            ->assertSessionHas('status', 'Poha is on the Breakfast menu for Monday, Wednesday, Friday.');
+
+        $items = TiffinMenuItem::query()->where('name', 'Poha')->orderBy('day_of_week')->get();
+        $this->assertSame([1, 3, 5], $items->pluck('day_of_week')->all());
+        $this->assertSame(['breakfast'], $items->pluck('slot')->unique()->values()->all());
+        $this->assertSame(1, $items->pluck('photo_path')->unique()->count());
+
+        $path = $items->first()->photo_path;
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->delete('/tiffin-menu/'.$items->first()->id);
+        Storage::disk('public')->assertExists($path);
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->delete('/tiffin-menu/'.$items->last()->id);
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->delete('/tiffin-menu/'.$items[1]->id);
+        Storage::disk('public')->assertMissing($path);
+    }
+
     public function test_a_menu_dish_can_include_a_photo_and_removing_it_deletes_the_file(): void
     {
         Storage::fake('public');

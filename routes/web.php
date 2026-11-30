@@ -23,7 +23,10 @@ use App\Http\Controllers\WhatsAppConnectionController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', HomeController::class);
+Route::get('/', HomeController::class)->name('home');
+Route::view('/privacy', 'legal.privacy', ['title' => 'Privacy Policy · Soo Hungry', 'policy' => 'privacy'])->name('privacy');
+Route::view('/terms', 'legal.terms', ['title' => 'Terms & Conditions · Soo Hungry', 'policy' => 'terms'])->name('terms');
+Route::view('/data-deletion', 'legal.data-deletion', ['title' => 'Data Deletion · Soo Hungry', 'policy' => 'data-deletion'])->name('data-deletion');
 Route::get('/m/{merchant:slug}', ChatLinkController::class)->name('chat-link');
 
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);

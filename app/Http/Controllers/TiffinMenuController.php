@@ -40,22 +40,32 @@ class TiffinMenuController extends StaffController
         abort_unless($merchant->hasModule('tiffin'), 404);
         $data = $this->validated($request);
         $photoPath = $request->file('photo')?->store('tiffin-menu/'.$merchant->id, 'public');
-        $item = TiffinMenuItem::create([
-            'merchant_id' => $merchant->id,
-            'day_of_week' => (int) $data['day_of_week'],
-            'slot' => $data['slot'],
-            'diet' => $data['diet'],
-            'name' => trim($data['name']),
-            'photo_path' => $photoPath,
-        ]);
-        $auditor->record($merchant->id, $request->user(), 'tiffin_menu.created', $item, 'staff', [
-            'day' => TiffinMenuItem::DAYS[$item->day_of_week],
-            'slot' => $item->slot,
-            'diet' => $item->diet,
-            'name' => $item->name,
-        ]);
+        $days = $this->days($data);
+        $name = trim($data['name']);
+        $item = null;
+        foreach ($days as $day) {
+            $item = TiffinMenuItem::create([
+                'merchant_id' => $merchant->id,
+                'day_of_week' => $day,
+                'slot' => $data['slot'],
+                'diet' => $data['diet'],
+                'name' => $name,
+                'photo_path' => $photoPath,
+            ]);
+            $auditor->record($merchant->id, $request->user(), 'tiffin_menu.created', $item, 'staff', [
+                'day' => TiffinMenuItem::DAYS[$day],
+                'slot' => $item->slot,
+                'diet' => $item->diet,
+                'name' => $item->name,
+            ]);
+        }
+        $dayNames = array_map(fn (int $day): string => TiffinMenuItem::DAYS[$day], $days);
+        $meal = TiffinMenuItem::SLOTS[$data['slot']];
+        $status = count($days) === 1
+            ? $name.' is on the '.$dayNames[0].' '.$meal.' menu.'
+            : $name.' is on the '.$meal.' menu for '.implode(', ', $dayNames).'.';
 
-        return redirect()->route('tiffin-menu.index')->with('status', $item->name.' is on the '.TiffinMenuItem::DAYS[$item->day_of_week].' '.TiffinMenuItem::SLOTS[$item->slot].' menu.');
+        return redirect()->route('tiffin-menu.index')->with('status', $status);
     }
 
     public function edit(Request $request, TiffinMenuItem $tiffinMenuItem): View
@@ -80,10 +90,10 @@ class TiffinMenuController extends StaffController
         $data = $this->validated($request);
         $photoPath = $tiffinMenuItem->photo_path;
         if ($request->hasFile('photo')) {
-            $this->deletePhoto($photoPath);
+            $this->deletePhoto($photoPath, $tiffinMenuItem->id);
             $photoPath = $request->file('photo')->store('tiffin-menu/'.$merchant->id, 'public');
         } elseif ($request->boolean('remove_photo')) {
-            $this->deletePhoto($photoPath);
+            $this->deletePhoto($photoPath, $tiffinMenuItem->id);
             $photoPath = null;
         }
         $tiffinMenuItem->update([
@@ -129,12 +139,37 @@ class TiffinMenuController extends StaffController
             'name' => ['required', 'string', 'max:120'],
             'photo' => ['nullable', 'image', 'max:4096'],
             'remove_photo' => ['nullable', 'boolean'],
+            'also_days' => ['nullable', 'array'],
+            'also_days.*' => ['integer', Rule::in(array_keys(TiffinMenuItem::DAYS))],
         ]);
     }
 
-    private function deletePhoto(?string $photoPath): void
+    /**
+     * @param  array{day_of_week: int|string, also_days?: list<int|string>}  $data
+     * @return list<int>
+     */
+    private function days(array $data): array
     {
-        if (is_string($photoPath) && $photoPath !== '') {
+        $days = [(int) $data['day_of_week']];
+        foreach ($data['also_days'] ?? [] as $day) {
+            $days[] = (int) $day;
+        }
+        $days = array_values(array_unique($days));
+        sort($days);
+
+        return $days;
+    }
+
+    private function deletePhoto(?string $photoPath, ?int $keepForItemId = null): void
+    {
+        if (! is_string($photoPath) || $photoPath === '') {
+            return;
+        }
+        $stillUsed = TiffinMenuItem::query()
+            ->where('photo_path', $photoPath)
+            ->when($keepForItemId !== null, fn ($query) => $query->whereKeyNot($keepForItemId))
+            ->exists();
+        if (! $stillUsed) {
             Storage::disk('public')->delete($photoPath);
         }
     }

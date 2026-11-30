@@ -97,9 +97,19 @@
             </section>
 
             <footer class="home-foot">
-                <img src="{{ asset('brand/icon.png') }}" alt="" width="36" height="36">
-                <p>Soo Hungry</p>
-                <a href="{{ route('login') }}">Staff login</a>
+                <div class="home-foot-brand">
+                    <img src="{{ asset('brand/icon.png') }}" alt="" width="36" height="36">
+                    <div>
+                        <p>Soo Hungry</p>
+                        <span>WhatsApp for the counter and the kitchen</span>
+                    </div>
+                </div>
+                <nav class="home-foot-links" aria-label="Policies">
+                    <a href="{{ route('privacy') }}">Privacy Policy</a>
+                    <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
+                    <a href="{{ route('data-deletion') }}">Data Deletion</a>
+                    <a href="{{ route('login') }}">Staff login</a>
+                </nav>
             </footer>
         </div>
     </div>
