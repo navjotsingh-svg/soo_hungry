@@ -13,6 +13,8 @@ use App\Models\ScheduleEntry;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\PilotWorld;
 use Tests\TestCase;
 
@@ -201,8 +203,55 @@ class DirectoryTest extends TestCase
             ])->assertRedirect('/menu/'.$item->id.'/edit');
 
         $this->assertSame('Masala chai', $item->fresh()->name);
+        $this->assertNull($item->fresh()->photo_path);
         $this->assertSame(400, $item->fresh()->price_cents);
         $this->assertFalse($item->fresh()->available);
         $this->assertSame([], $item->fresh()->modifier_groups);
+    }
+
+    public function test_a_menu_item_photo_is_optional_and_can_be_replaced(): void
+    {
+        Storage::fake('public');
+        $world = PilotWorld::merchant('Surrey Café', ['cafe']);
+        $photo = UploadedFile::fake()->image('chai.jpg', 40, 40);
+
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->post('/menu', [
+                'name' => 'Chai',
+                'price' => '3.50',
+                'tax_percent' => '5',
+                'available' => '1',
+                'photo' => $photo,
+            ])->assertRedirect('/menu');
+
+        $item = CatalogItem::query()->where('name', 'Chai')->first();
+        $this->assertNotNull($item->photo_path);
+        Storage::disk('public')->assertExists($item->photo_path);
+
+        $replacement = UploadedFile::fake()->image('chai-2.jpg', 40, 40);
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->put('/menu/'.$item->id, [
+                'name' => 'Chai',
+                'price' => '3.50',
+                'tax_percent' => '5',
+                'available' => '1',
+                'photo' => $replacement,
+            ])->assertRedirect('/menu/'.$item->id.'/edit');
+
+        $fresh = $item->fresh();
+        $this->assertNotSame($item->photo_path, $fresh->photo_path);
+        Storage::disk('public')->assertMissing($item->photo_path);
+        Storage::disk('public')->assertExists($fresh->photo_path);
+
+        $this->actingAs($world['user'])->withSession(['merchant_id' => $world['merchant']->id])
+            ->put('/menu/'.$item->id, [
+                'name' => 'Chai',
+                'price' => '3.50',
+                'tax_percent' => '5',
+                'available' => '1',
+                'remove_photo' => '1',
+            ]);
+        Storage::disk('public')->assertMissing($fresh->photo_path);
+        $this->assertNull($item->fresh()->photo_path);
     }
 }

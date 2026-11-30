@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AccountPasswordController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BotReplyController;
 use App\Http\Controllers\CafeOrderController;
+use App\Http\Controllers\ChatFlowController;
 use App\Http\Controllers\ChatLinkController;
 use App\Http\Controllers\CustomerDirectoryController;
 use App\Http\Controllers\DashboardController;
@@ -65,6 +67,12 @@ Route::middleware(['auth', 'merchant'])->group(function (): void {
         Route::post('/inbox/{conversation}/takeover', [InboxController::class, 'takeover'])->name('inbox.takeover');
         Route::post('/inbox/{conversation}/resume', [InboxController::class, 'resume'])->name('inbox.resume');
         Route::post('/inbox/{conversation}/reply', [InboxController::class, 'reply'])->name('inbox.reply');
+        Route::get('/flows', [ChatFlowController::class, 'index'])->name('flows.index');
+        Route::get('/bot', [BotReplyController::class, 'index'])->name('bot.index');
+        Route::post('/bot', [BotReplyController::class, 'store'])->name('bot.store');
+        Route::get('/bot/{botReply}/edit', [BotReplyController::class, 'edit'])->name('bot.edit');
+        Route::put('/bot/{botReply}', [BotReplyController::class, 'update'])->name('bot.update');
+        Route::delete('/bot/{botReply}', [BotReplyController::class, 'destroy'])->name('bot.destroy');
         Route::post('/notifications/{notification}/retry', [InboxController::class, 'retry'])->name('notifications.retry');
     });
 
@@ -98,6 +106,8 @@ Route::middleware(['auth', 'merchant'])->group(function (): void {
         Route::get('/whatsapp/meta/callback', [WhatsAppConnectionController::class, 'callback'])->name('whatsapp.meta.callback');
         Route::put('/whatsapp', [WhatsAppConnectionController::class, 'update'])->name('whatsapp.update');
         Route::post('/whatsapp/disconnect', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
+        Route::post('/whatsapp/templates', [WhatsAppConnectionController::class, 'storeTemplate'])->name('whatsapp.templates.store');
+        Route::post('/whatsapp/templates/{whatsappTemplate}/refresh', [WhatsAppConnectionController::class, 'refreshTemplate'])->name('whatsapp.templates.refresh');
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
         Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::get('/staff', [StaffDirectoryController::class, 'index'])->name('staff.index');

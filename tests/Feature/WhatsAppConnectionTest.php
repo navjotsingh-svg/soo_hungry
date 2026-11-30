@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\StaffRole;
 use App\Models\MerchantUser;
 use App\Models\OutboundNotification;
+use App\Models\WhatsAppTemplate;
 use App\Models\ScheduleEntry;
 use App\Models\TiffinMenuItem;
 use App\Models\User;
@@ -32,7 +33,8 @@ class WhatsAppConnectionTest extends TestCase
             ->get('/whatsapp')
             ->assertOk()
             ->assertSee('Not connected')
-            ->assertSee('Callback URL');
+            ->assertDontSee('Callback URL')
+            ->assertDontSee('Verify token');
 
         $this->actingAs($world['user'])->withSession($session)
             ->put('/whatsapp', [
@@ -54,7 +56,7 @@ class WhatsAppConnectionTest extends TestCase
             ->assertSee('Connected')
             ->assertDontSee('meta-token-1234567890');
 
-        $this->message('PN_META_1', '+16045550199', 'menu', '2026-11-26 10:00:00');
+        $this->message('PN_META_1', '+16045550199', 'menu', now('America/Vancouver')->format('Y-m-d H:i:s'));
 
         Http::assertSent(function ($request): bool {
             return str_contains($request->url(), 'https://graph.facebook.com/')
@@ -197,6 +199,71 @@ class WhatsAppConnectionTest extends TestCase
             ->whereDate('service_date', '2026-11-23')
             ->where('slot', 'lunch')
             ->value('status'));
+    }
+
+    public function test_an_owner_submits_a_template_and_can_check_approval(): void
+    {
+        $world = PilotWorld::merchant('Lets Tiffin', ['tiffin']);
+        $session = ['merchant_id' => $world['merchant']->id];
+        $world['account']->update([
+            'waba_id' => 'WABA_TEMPLATES',
+            'access_token' => 'meta-token-1234567890',
+            'status' => 'connected',
+        ]);
+        Http::fake(function ($request) {
+            if ($request->method() === 'POST') {
+                return Http::response(['id' => 'tmpl_9', 'status' => 'PENDING']);
+            }
+
+            return Http::response([
+                'data' => [[
+                    'name' => 'payment_reminder',
+                    'language' => 'en',
+                    'status' => 'APPROVED',
+                ]],
+            ]);
+        });
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->get('/whatsapp')->assertOk()->assertSee('Submit for approval');
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->post('/whatsapp/templates', [
+                'name' => 'payment_reminder',
+                'language' => 'en',
+                'category' => 'UTILITY',
+                'body' => 'Lets Tiffin: {{1}}',
+            ])->assertRedirect('/whatsapp');
+
+        $template = WhatsAppTemplate::query()->where('name', 'payment_reminder')->first();
+        $this->assertNotNull($template);
+        $this->assertSame('pending', $template->status);
+        $this->assertSame('tmpl_9', $template->meta_template_id);
+        Http::assertSent(function ($request): bool {
+            return $request->method() === 'POST'
+                && str_contains($request->url(), '/WABA_TEMPLATES/message_templates')
+                && $request['name'] === 'payment_reminder'
+                && $request['category'] === 'UTILITY';
+        });
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->post('/whatsapp/templates/'.$template->id.'/refresh')
+            ->assertRedirect('/whatsapp');
+        $this->assertSame('approved', $template->fresh()->status);
+
+        $service = User::factory()->create();
+        MerchantUser::create([
+            'merchant_id' => $world['merchant']->id,
+            'user_id' => $service->id,
+            'role' => StaffRole::Service,
+        ]);
+        $this->actingAs($service)->withSession($session)
+            ->post('/whatsapp/templates', [
+                'name' => 'renewal_prompt',
+                'language' => 'en',
+                'category' => 'UTILITY',
+                'body' => '{{1}}',
+            ])->assertForbidden();
     }
 
     private function message(string $phoneNumberId, string $from, string $text, string $local): void

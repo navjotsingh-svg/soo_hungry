@@ -66,7 +66,6 @@
                 </label>
             </div>
             <button type="submit" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
-            <p class="muted">This leaves this page and opens Meta. In the Meta app, add {{ $allowedHost }} under Facebook Login for Business, then Allowed domains, and add {{ route('whatsapp.meta.callback') }} as a valid OAuth redirect URI.</p>
         </form>
         @if ($connected)
             <form method="post" action="{{ route('whatsapp.disconnect') }}">
@@ -74,6 +73,74 @@
                 <button class="danger" type="submit">Disconnect</button>
             </form>
         @endif
+    </article>
+
+    <article class="card" id="templates">
+        <h2>Message templates</h2>
+        <p class="muted">A template is required for a bill reminder or a renewal note sent after the customer has been quiet. Meta has to approve it before WhatsApp will deliver it.</p>
+        @if ($errors->has('template'))
+            <p class="banner bad">{{ $errors->first('template') }}</p>
+        @endif
+        @if ($templates->isNotEmpty())
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Name</th><th>Category</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach ($templates as $template)
+                        <tr>
+                            <td>
+                                <strong>{{ $template->name }}</strong>
+                                <p class="muted">{{ $template->language }} · {{ $template->body }}</p>
+                                @if ($template->rejection_reason)
+                                    <p class="muted">{{ $template->rejection_reason }}</p>
+                                @endif
+                            </td>
+                            <td>{{ $template->category === 'MARKETING' ? 'Marketing' : 'Utility' }}</td>
+                            <td><span class="pill {{ $template->status === 'approved' ? 'good' : ($template->status === 'rejected' ? 'bad' : 'warn') }}">{{ $template->statusLabel() }}</span></td>
+                            <td class="actions">
+                                <form method="post" action="{{ route('whatsapp.templates.refresh', $template) }}">
+                                    @csrf
+                                    <button class="quiet" type="submit">Check approval</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p class="empty">No templates submitted yet.</p>
+        @endif
+        <form method="post" action="{{ route('whatsapp.templates.store') }}">
+            @csrf
+            <div class="row">
+                <label>Name
+                    <input name="name" value="{{ old('name') }}" required maxlength="512" placeholder="payment_reminder" pattern="[a-z][a-z0-9_]*">
+                    <span class="help">Lowercase letters, numbers, and underscores. The app uses payment_reminder and renewal_prompt.</span>
+                </label>
+                <label>Category
+                    <select name="category" required>
+                        <option value="UTILITY" @selected(old('category', 'UTILITY') === 'UTILITY')>Utility</option>
+                        <option value="MARKETING" @selected(old('category') === 'MARKETING')>Marketing</option>
+                    </select>
+                </label>
+                <label>Language
+                    <select name="language" required>
+                        <option value="en" @selected(old('language', 'en') === 'en')>English</option>
+                        <option value="en_US" @selected(old('language') === 'en_US')>English (US)</option>
+                        <option value="en_GB" @selected(old('language') === 'en_GB')>English (UK)</option>
+                        <option value="pa" @selected(old('language') === 'pa')>Punjabi</option>
+                    </select>
+                </label>
+            </div>
+            <label>Message
+                <textarea name="body" rows="4" required maxlength="1024" placeholder="{{ $merchant->name }}: @{{1}}">{{ old('body') }}</textarea>
+                <span class="help">Write @{{1}} once. Soo Hungry puts the bill or renewal text there.</span>
+            </label>
+            <button type="submit">Submit for approval</button>
+        </form>
     </article>
 
     <details class="card" id="advanced">
@@ -118,13 +185,5 @@
                 <button type="submit">Save manual connection</button>
             </fieldset>
         </form>
-        <fieldset>
-            <legend>Webhook</legend>
-            <p><span class="who">Callback URL</span><br><span class="sub">{{ $webhookUrl }}</span></p>
-            <p>
-                <span class="who">Verify token</span><br>
-                <span class="sub">{{ $verifyToken !== '' ? $verifyToken : 'Set WHATSAPP_VERIFY_TOKEN on the server, then paste that same value in Meta.' }}</span>
-            </p>
-        </fieldset>
     </details>
 @endsection

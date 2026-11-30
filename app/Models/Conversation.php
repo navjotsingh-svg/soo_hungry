@@ -13,7 +13,7 @@ class Conversation extends Model
 {
     protected $fillable = [
         'merchant_id', 'customer_id', 'whatsapp_account_id', 'status',
-        'taken_over_by', 'taken_over_at', 'last_customer_message_at',
+        'taken_over_by', 'taken_over_at', 'last_customer_message_at', 'bot_step',
     ];
 
     protected function casts(): array

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Messaging\MetaEmbeddedSignup;
+use App\Domain\Messaging\WhatsAppTemplateClient;
 use App\Domain\Shared\Auditor;
 use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppTemplate;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,13 +29,11 @@ class WhatsAppConnectionController extends StaffController
         return view('whatsapp.connect', [
             'merchant' => $merchant,
             'account' => $account,
-            'webhookUrl' => url('/webhooks/whatsapp'),
-            'verifyToken' => (string) config('services.whatsapp.verify_token'),
             'metaReady' => $meta['app_id'] !== '' && $meta['config_id'] !== '' && $meta['app_secret'] !== '',
             'metaAppId' => $meta['app_id'],
             'metaConfigId' => $meta['config_id'],
             'metaSecretOnFile' => ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== '' && ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== null,
-            'allowedHost' => $request->getHost(),
+            'templates' => WhatsAppTemplate::query()->where('merchant_id', $merchant->id)->orderBy('name')->get(),
         ]);
     }
 
@@ -274,6 +274,82 @@ class WhatsAppConnectionController extends StaffController
         return redirect()
             ->route('whatsapp.edit')
             ->with('status', 'Live replies are off. Messages that reach the webhook still open in the inbox, and replies stay in the app log.');
+    }
+
+    public function storeTemplate(Request $request, WhatsAppTemplateClient $templates): RedirectResponse
+    {
+        $merchant = $this->merchant($request)->load('whatsappAccount');
+        $account = $merchant->whatsappAccount;
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:512', 'regex:/^[a-z][a-z0-9_]*$/'],
+            'language' => ['required', Rule::in(['en', 'en_US', 'en_GB', 'pa'])],
+            'category' => ['required', Rule::in(['UTILITY', 'MARKETING'])],
+            'body' => ['required', 'string', 'max:1024'],
+        ]);
+        if (! str_contains($data['body'], '{{1}}') || str_contains($data['body'], '{{2}}')) {
+            throw ValidationException::withMessages([
+                'body' => 'Include {{1}} once. That is where the bill or renewal text goes. Do not add {{2}}.',
+            ]);
+        }
+        if (WhatsAppTemplate::query()->where('merchant_id', $merchant->id)->where('name', $data['name'])->where('language', $data['language'])->exists()) {
+            throw ValidationException::withMessages([
+                'name' => 'This location already has that template name.',
+            ]);
+        }
+        if ($account === null || $account->access_token === null || $account->waba_id === null || $account->waba_id === '') {
+            throw ValidationException::withMessages([
+                'template' => 'Connect the WhatsApp number before submitting a template. Meta needs the business account id.',
+            ]);
+        }
+
+        try {
+            $submitted = $templates->submit($account, $data['name'], $data['language'], $data['category'], trim($data['body']));
+        } catch (RuntimeException $exception) {
+            throw ValidationException::withMessages(['template' => $exception->getMessage()]);
+        }
+
+        WhatsAppTemplate::create([
+            'merchant_id' => $merchant->id,
+            'name' => $data['name'],
+            'language' => $data['language'],
+            'category' => $data['category'],
+            'body' => trim($data['body']),
+            'meta_template_id' => $submitted['id'],
+            'status' => $submitted['status'],
+        ]);
+
+        return redirect()->route('whatsapp.edit')->with('status', $data['name'].' was submitted to Meta for approval.');
+    }
+
+    public function refreshTemplate(Request $request, WhatsAppTemplate $whatsappTemplate, WhatsAppTemplateClient $templates): RedirectResponse
+    {
+        $merchant = $this->merchant($request)->load('whatsappAccount');
+        abort_unless($whatsappTemplate->merchant_id === $merchant->id, 404);
+        $account = $merchant->whatsappAccount;
+        if ($account === null) {
+            throw ValidationException::withMessages([
+                'template' => 'Connect the WhatsApp number before checking approval.',
+            ]);
+        }
+
+        try {
+            $status = $templates->status($account, $whatsappTemplate->name, $whatsappTemplate->language);
+        } catch (RuntimeException $exception) {
+            throw ValidationException::withMessages(['template' => $exception->getMessage()]);
+        }
+
+        if ($status === null) {
+            return redirect()->route('whatsapp.edit')->withErrors([
+                'template' => 'Meta has no template named '.$whatsappTemplate->name.' yet.',
+            ]);
+        }
+
+        $whatsappTemplate->update([
+            'status' => $status['status'],
+            'rejection_reason' => $status['reason'],
+        ]);
+
+        return redirect()->route('whatsapp.edit')->with('status', $whatsappTemplate->name.' is '.$whatsappTemplate->statusLabel().'.');
     }
 
     /**

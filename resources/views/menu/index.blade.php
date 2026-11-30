@@ -17,7 +17,14 @@
                 <tbody>
                 @forelse ($items as $item)
                     <tr>
-                        <td><strong>{{ $item->name }}</strong></td>
+                        <td>
+                            <span class="dish-name">
+                                @if ($item->photoUrl())
+                                    <img class="dish-photo" src="{{ $item->photoUrl() }}" alt="">
+                                @endif
+                                <strong>{{ $item->name }}</strong>
+                            </span>
+                        </td>
                         <td class="num">{{ \App\Support\Money::cad($item->price_cents) }}</td>
                         <td class="num">{{ number_format($item->tax_rate_bps / 100, 2) }}%</td>
                         <td>{{ collect($item->modifier_groups ?? [])->pluck('name')->implode(', ') ?: '—' }}</td>

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CatalogItem extends Model
 {
     protected $fillable = [
-        'clover_connection_id', 'clover_item_id', 'name', 'price_cents', 'tax_rate_bps',
+        'clover_connection_id', 'clover_item_id', 'name', 'photo_path', 'price_cents', 'tax_rate_bps',
         'available', 'modifier_groups', 'synced_at',
     ];
 
@@ -26,5 +26,10 @@ class CatalogItem extends Model
     public function connection(): BelongsTo
     {
         return $this->belongsTo(CloverConnection::class, 'clover_connection_id');
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? asset('storage/'.$this->photo_path) : null;
     }
 }

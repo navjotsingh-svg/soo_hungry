@@ -19,15 +19,7 @@ class InboxController extends StaffController
 {
     public function index(Request $request): View
     {
-        $merchant = $this->merchant($request);
-        $conversations = Conversation::query()
-            ->where('merchant_id', $merchant->id)
-            ->with('customer', 'latestMessage')
-            ->withMax('messages', 'wa_timestamp')
-            ->orderByDesc('messages_max_wa_timestamp')
-            ->get();
-
-        return view('inbox.index', compact('conversations'));
+        return $this->desk($request, null);
     }
 
     public function start(Request $request, InboundProcessor $processor): RedirectResponse
@@ -52,13 +44,8 @@ class InboxController extends StaffController
     public function show(Request $request, Conversation $conversation): View
     {
         $this->guard($request, $conversation);
-        $conversation->load('customer');
-        $messages = $conversation->messages()->orderBy('wa_timestamp')->get();
-        $outbound = $conversation->outbound()->orderBy('id')->get();
-        $proposals = $conversation->proposals()->orderByDesc('id')->get();
-        $handoffs = $conversation->handoffs()->latest('id')->get();
 
-        return view('inbox.show', compact('conversation', 'messages', 'outbound', 'proposals', 'handoffs'));
+        return $this->desk($request, $conversation);
     }
 
     public function simulate(Request $request, Conversation $conversation, InboundProcessor $processor): RedirectResponse
@@ -129,5 +116,61 @@ class InboxController extends StaffController
     private function guard(Request $request, Conversation $conversation): void
     {
         abort_unless($conversation->merchant_id === $this->merchant($request)->id, 404);
+    }
+
+    private function desk(Request $request, ?Conversation $conversation): View
+    {
+        $merchant = $this->merchant($request);
+        $tab = $request->string('tab')->toString();
+        if (! in_array($tab, ['active', 'requesting', 'intervened', 'history'], true)) {
+            $tab = 'active';
+        }
+        $q = trim($request->string('q')->toString());
+
+        $listed = Conversation::query()
+            ->where('merchant_id', $merchant->id)
+            ->with('customer', 'latestMessage')
+            ->withMax('messages', 'wa_timestamp')
+            ->when($q !== '', function ($query) use ($q): void {
+                $digits = preg_replace('/\D+/', '', $q) ?? '';
+                $query->whereHas('customer', function ($customer) use ($q, $digits): void {
+                    $customer->where('name', 'like', '%'.$q.'%');
+                    if ($digits !== '') {
+                        $customer->orWhere('phone_e164', 'like', '%'.$digits.'%');
+                    }
+                });
+            })
+            ->when($tab === 'requesting', fn ($query) => $query->whereHas('handoffs', fn ($handoff) => $handoff->where('status', 'open')))
+            ->when($tab === 'intervened', fn ($query) => $query->where('status', 'staff'))
+            ->when($tab === 'active', fn ($query) => $query->where('status', 'automated'))
+            ->orderByDesc('messages_max_wa_timestamp')
+            ->get();
+
+        $messages = collect();
+        $outbound = collect();
+        $proposals = collect();
+        $handoffs = collect();
+        $windowOpen = false;
+        if ($conversation !== null) {
+            $conversation->load('customer');
+            $messages = $conversation->messages()->orderBy('wa_timestamp')->get();
+            $outbound = $conversation->outbound()->orderBy('id')->get();
+            $proposals = $conversation->proposals()->orderByDesc('id')->get();
+            $handoffs = $conversation->handoffs()->latest('id')->get();
+            $windowOpen = $conversation->last_customer_message_at !== null
+                && $conversation->last_customer_message_at->greaterThan(now()->subDay());
+        }
+
+        return view('inbox.desk', [
+            'conversations' => $listed,
+            'conversation' => $conversation,
+            'messages' => $messages,
+            'outbound' => $outbound,
+            'proposals' => $proposals,
+            'handoffs' => $handoffs,
+            'tab' => $tab,
+            'q' => $q,
+            'windowOpen' => $windowOpen,
+        ]);
     }
 }

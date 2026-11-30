@@ -11,6 +11,7 @@ use App\Models\Merchant;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -42,9 +43,11 @@ class MenuController extends StaffController
         abort_unless($merchant->hasModule('cafe'), 404);
         $data = $this->validated($request);
         $connection = $this->connection($merchant);
+        $photoPath = $request->file('photo')?->store('cafe-menu/'.$merchant->id, 'public');
         $item = $connection->items()->create([
             'clover_item_id' => 'local-'.Str::lower((string) Str::ulid()),
             'name' => $data['name'],
+            'photo_path' => $photoPath,
             'price_cents' => $data['price_cents'],
             'tax_rate_bps' => $data['tax_rate_bps'],
             'available' => $data['available'],
@@ -75,8 +78,17 @@ class MenuController extends StaffController
         $this->guard($request, $catalogItem);
         $merchant = $this->merchant($request);
         $data = $this->validated($request);
+        $photoPath = $catalogItem->photo_path;
+        if ($request->hasFile('photo')) {
+            $this->deletePhoto($photoPath, $catalogItem->id);
+            $photoPath = $request->file('photo')->store('cafe-menu/'.$merchant->id, 'public');
+        } elseif ($request->boolean('remove_photo')) {
+            $this->deletePhoto($photoPath, $catalogItem->id);
+            $photoPath = null;
+        }
         $catalogItem->update([
             'name' => $data['name'],
+            'photo_path' => $photoPath,
             'price_cents' => $data['price_cents'],
             'tax_rate_bps' => $data['tax_rate_bps'],
             'available' => $data['available'],
@@ -133,6 +145,8 @@ class MenuController extends StaffController
             'groups.*.name' => ['nullable', 'string', 'max:80'],
             'groups.*.required' => ['nullable', 'boolean'],
             'groups.*.options' => ['nullable', 'string', 'max:2000'],
+            'photo' => ['nullable', 'image', 'max:4096'],
+            'remove_photo' => ['nullable', 'boolean'],
         ]);
 
         return [
@@ -216,5 +230,19 @@ class MenuController extends StaffController
         }
 
         return $groups;
+    }
+
+    private function deletePhoto(?string $photoPath, ?int $exceptId = null): void
+    {
+        if (! is_string($photoPath) || $photoPath === '') {
+            return;
+        }
+        $stillUsed = CatalogItem::query()
+            ->where('photo_path', $photoPath)
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
+            ->exists();
+        if (! $stillUsed) {
+            Storage::disk('public')->delete($photoPath);
+        }
     }
 }

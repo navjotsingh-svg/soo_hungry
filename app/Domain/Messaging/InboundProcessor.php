@@ -36,6 +36,8 @@ final class InboundProcessor
     public function __construct(
         private readonly PilotPhraseInterpreter $interpreter,
         private readonly IntentRouter $router,
+        private readonly BotReplyBook $replies,
+        private readonly ChatFlowGuide $flows,
         private readonly TiffinPlanner $tiffin,
         private readonly CafeCartBuilder $carts,
         private readonly ProposalStore $proposals,
@@ -212,6 +214,17 @@ final class InboundProcessor
             return;
         }
 
+        $choice = $this->flows->number((string) $inbound->body);
+        $waiting = ProposedAction::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', ActionStatus::Pending)
+            ->exists();
+        if ($choice !== null && ! $waiting && in_array($conversation->bot_step, ['service', 'menu'], true)) {
+            $this->followFlow($inbound, $merchant, $customer, $localAt, (string) $conversation->bot_step, $choice);
+
+            return;
+        }
+
         if (in_array($interpretation->kind, ['confirmation', 'selection'], true)) {
             $this->reply($inbound, $this->confirmer->confirmFromCustomer($customer, $interpretation, $localAt, $inbound));
             $inbound->update(['result' => 'confirmation']);
@@ -278,12 +291,30 @@ final class InboundProcessor
             }
         }
 
+        if ($interpretation->kind === 'unclear') {
+            $answer = $this->replies->answer($merchant->id, (string) $inbound->body);
+            if ($answer !== null) {
+                $this->reply($inbound, $answer);
+                $inbound->update(['result' => 'bot_reply']);
+
+                return;
+            }
+            if ($this->shouldOpenFlow($inbound, $conversation->bot_step)) {
+                $this->openFlow($inbound, $merchant, $conversation->bot_step);
+
+                return;
+            }
+        }
+
         $decision = $this->router->route($merchant->enabledModules(), $interpretation);
         if ($decision->path === 'clarify') {
             $this->reply($inbound, (string) $decision->question);
             $inbound->update(['result' => 'clarify']);
 
             return;
+        }
+        if (in_array($decision->path, ['menu', 'tiffin_menu', 'tiffin', 'pickup'], true)) {
+            $conversation->update(['bot_step' => null]);
         }
         if ($decision->path === 'menu') {
             $names = collect($catalog)->map(function (array $item): string {
@@ -315,6 +346,47 @@ final class InboundProcessor
         if ($decision->path === 'pickup') {
             $this->proposePickup($inbound, $merchant, $customer, $interpretation, $localAt);
         }
+    }
+
+    private function shouldOpenFlow(InboundMessage $inbound, ?string $step): bool
+    {
+        if ($this->flows->isGreeting((string) $inbound->body) || in_array($step, ['service', 'menu'], true)) {
+            return true;
+        }
+
+        return ! InboundMessage::query()
+            ->where('conversation_id', $inbound->conversation_id)
+            ->whereKeyNot($inbound->id)
+            ->exists();
+    }
+
+    private function openFlow(InboundMessage $inbound, Merchant $merchant, ?string $step): void
+    {
+        $restart = $this->flows->isGreeting((string) $inbound->body) || $step !== 'menu';
+        $next = $restart ? 'service' : 'menu';
+        $body = $next === 'service' ? $this->flows->serviceText($merchant) : $this->flows->menuText($merchant);
+        $inbound->conversation->update(['bot_step' => $next]);
+        $this->reply($inbound, $body);
+        $inbound->update(['result' => 'chat_flow']);
+    }
+
+    private function followFlow(
+        InboundMessage $inbound,
+        Merchant $merchant,
+        Customer $customer,
+        CarbonImmutable $localAt,
+        string $step,
+        int $number,
+    ): void {
+        $choice = $this->flows->advance($merchant, $step, $number);
+        $inbound->conversation->update(['bot_step' => $choice->step]);
+        if ($choice->pickup !== null) {
+            $this->proposePickup($inbound, $merchant, $customer, $choice->pickup, $localAt);
+
+            return;
+        }
+        $this->reply($inbound, (string) $choice->reply);
+        $inbound->update(['result' => 'chat_flow']);
     }
 
     private function proposeTiffin(InboundMessage $inbound, Customer $customer, Interpretation $interpretation, CarbonImmutable $localAt): void

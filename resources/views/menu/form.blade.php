@@ -16,7 +16,7 @@
         </div>
     </header>
     <div class="menu-editor">
-        <form id="menu-item-form" method="post" action="{{ $item->exists ? route('menu.update', $item) : route('menu.store') }}">
+        <form id="menu-item-form" method="post" action="{{ $item->exists ? route('menu.update', $item) : route('menu.store') }}" enctype="multipart/form-data">
             @csrf
             @if ($item->exists) @method('PUT') @endif
             <section class="card menu-panel">
@@ -45,6 +45,16 @@
                         <em>Customers can ask for this on WhatsApp. Clear it when the item is sold out.</em>
                     </span>
                 </label>
+                <label>Photo
+                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
+                    <span class="help">Optional. A new photo replaces the current one.</span>
+                </label>
+                @if ($item->photoUrl())
+                    <label class="check">
+                        <input type="checkbox" name="remove_photo" value="1" @checked(old('remove_photo'))>
+                        Remove photo
+                    </label>
+                @endif
             </section>
             <section class="card menu-panel">
                 <h2>Options</h2>
@@ -72,6 +82,7 @@
         <aside class="menu-preview">
             <p class="kicker">On the menu</p>
             <article class="preview-card">
+                <img id="preview-photo" class="dish-photo" alt="" @if ($item->photoUrl()) src="{{ $item->photoUrl() }}" @else hidden @endif>
                 <span class="pill good" id="preview-status">Available</span>
                 <h2 id="preview-name">New item</h2>
                 <p class="preview-price"><strong id="preview-price">—</strong></p>
@@ -89,6 +100,9 @@
             var price = form.querySelector('[name="price"]');
             var tax = form.querySelector('[name="tax_percent"]');
             var available = form.querySelector('[name="available"]');
+            var photo = form.querySelector('[name="photo"]');
+            var previewPhoto = document.getElementById('preview-photo');
+            var removePhoto = form.querySelector('[name="remove_photo"]');
 
             function escapeText(value) {
                 return value.replace(/[&<>"]/g, function (character) {
@@ -129,7 +143,18 @@
                     return '<section><h3>' + escapeText(groupName || 'Options') + (required ? ' · required' : '') + '</h3><ul>' + items + '</ul></section>';
                 }).join('');
                 document.getElementById('preview-groups').innerHTML = blocks || '<p class="empty">No options yet.</p>';
+                if (removePhoto && removePhoto.checked && (!photo.files || photo.files.length === 0)) {
+                    previewPhoto.hidden = true;
+                }
             }
+
+            photo.addEventListener('change', function () {
+                var file = photo.files && photo.files[0];
+                if (!file) return;
+                previewPhoto.src = URL.createObjectURL(file);
+                previewPhoto.hidden = false;
+                if (removePhoto) removePhoto.checked = false;
+            });
 
             form.addEventListener('input', render);
             form.addEventListener('change', render);
