@@ -788,7 +788,9 @@ button.danger {
     border: 1px solid rgba(180, 35, 24, .45);
 }
 button.danger:hover { background: rgba(180, 35, 24, .08); }
-.flow-board { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.flow-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.option-row { display: grid; grid-template-columns: 1.4fr .8fr 1fr; gap: 8px; align-items: end; margin-bottom: 8px; }
+.flow-card .actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
 .flow-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .flow-card h2 { margin: 0; }
 .flow-card ol { margin: 8px 0 0; padding-left: 1.25rem; }
@@ -854,8 +856,15 @@ button.danger:hover { background: rgba(180, 35, 24, .08); }
 .live-person .when { text-align: right; }
 .live-person .when em { display: block; color: #b7791f; font-style: normal; font-weight: 700; }
 .avatar {
-    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px;
-    background: #178a4a; color: #fff; font-weight: 700;
+    display: grid; 
+    place-items: center; 
+    width: 42px;
+    line-height: 42px; 
+    border-radius: 999px;
+    background: #178a4a; 
+    color: #fff; 
+    font-weight: 700;
+    text-align: center;
 }
 .live-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #f6f3ea; }
 .live-head { background: #fff; border-bottom: 1px solid #e3ebe4; }

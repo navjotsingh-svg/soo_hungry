@@ -68,6 +68,11 @@ Route::middleware(['auth', 'merchant'])->group(function (): void {
         Route::post('/inbox/{conversation}/resume', [InboxController::class, 'resume'])->name('inbox.resume');
         Route::post('/inbox/{conversation}/reply', [InboxController::class, 'reply'])->name('inbox.reply');
         Route::get('/flows', [ChatFlowController::class, 'index'])->name('flows.index');
+        Route::get('/flows/new', [ChatFlowController::class, 'create'])->name('flows.create');
+        Route::post('/flows', [ChatFlowController::class, 'store'])->name('flows.store');
+        Route::get('/flows/{chatFlow}/edit', [ChatFlowController::class, 'edit'])->name('flows.edit');
+        Route::put('/flows/{chatFlow}', [ChatFlowController::class, 'update'])->name('flows.update');
+        Route::delete('/flows/{chatFlow}', [ChatFlowController::class, 'destroy'])->name('flows.destroy');
         Route::get('/bot', [BotReplyController::class, 'index'])->name('bot.index');
         Route::post('/bot', [BotReplyController::class, 'store'])->name('bot.store');
         Route::get('/bot/{botReply}/edit', [BotReplyController::class, 'edit'])->name('bot.edit');

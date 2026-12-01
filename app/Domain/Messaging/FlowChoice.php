@@ -10,5 +10,6 @@ final class FlowChoice
         public readonly ?string $step,
         public readonly ?string $reply,
         public readonly ?Interpretation $pickup = null,
+        public readonly bool $handoff = false,
     ) {}
 }

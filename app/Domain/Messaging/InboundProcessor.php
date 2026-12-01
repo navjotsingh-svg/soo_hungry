@@ -219,7 +219,7 @@ final class InboundProcessor
             ->where('customer_id', $customer->id)
             ->where('status', ActionStatus::Pending)
             ->exists();
-        if ($choice !== null && ! $waiting && in_array($conversation->bot_step, ['service', 'menu'], true)) {
+        if ($choice !== null && ! $waiting && $this->flows->isFlowStep($merchant, $conversation->bot_step)) {
             $this->followFlow($inbound, $merchant, $customer, $localAt, (string) $conversation->bot_step, $choice);
 
             return;
@@ -299,7 +299,7 @@ final class InboundProcessor
 
                 return;
             }
-            if ($this->shouldOpenFlow($inbound, $conversation->bot_step)) {
+            if ($this->shouldOpenFlow($inbound, $merchant, $conversation->bot_step)) {
                 $this->openFlow($inbound, $merchant, $conversation->bot_step);
 
                 return;
@@ -348,9 +348,9 @@ final class InboundProcessor
         }
     }
 
-    private function shouldOpenFlow(InboundMessage $inbound, ?string $step): bool
+    private function shouldOpenFlow(InboundMessage $inbound, Merchant $merchant, ?string $step): bool
     {
-        if ($this->flows->isGreeting((string) $inbound->body) || in_array($step, ['service', 'menu'], true)) {
+        if ($this->flows->isGreeting((string) $inbound->body) || $this->flows->isFlowStep($merchant, $step)) {
             return true;
         }
 
@@ -362,11 +362,18 @@ final class InboundProcessor
 
     private function openFlow(InboundMessage $inbound, Merchant $merchant, ?string $step): void
     {
-        $restart = $this->flows->isGreeting((string) $inbound->body) || $step !== 'menu';
-        $next = $restart ? 'service' : 'menu';
-        $body = $next === 'service' ? $this->flows->serviceText($merchant) : $this->flows->menuText($merchant);
-        $inbound->conversation->update(['bot_step' => $next]);
-        $this->reply($inbound, $body);
+        $flow = $this->flows->resume($merchant, $step, (string) $inbound->body);
+        if ($flow === null) {
+            $inbound->conversation->update(['bot_step' => null]);
+            $this->openHandoff($inbound, 'unclear', (string) $inbound->body);
+            $this->reply($inbound, 'A person will look at this message.');
+            $inbound->update(['result' => 'handoff']);
+
+            return;
+        }
+
+        $inbound->conversation->update(['bot_step' => (string) $flow->id]);
+        $this->reply($inbound, $this->flows->text($merchant, $flow, $inbound->conversation->customer));
         $inbound->update(['result' => 'chat_flow']);
     }
 
@@ -378,15 +385,18 @@ final class InboundProcessor
         string $step,
         int $number,
     ): void {
-        $choice = $this->flows->advance($merchant, $step, $number);
+        $choice = $this->flows->advance($merchant, $step, $number, $customer);
         $inbound->conversation->update(['bot_step' => $choice->step]);
+        if ($choice->handoff) {
+            $this->openHandoff($inbound, 'unclear', (string) $inbound->body);
+        }
         if ($choice->pickup !== null) {
             $this->proposePickup($inbound, $merchant, $customer, $choice->pickup, $localAt);
 
             return;
         }
         $this->reply($inbound, (string) $choice->reply);
-        $inbound->update(['result' => 'chat_flow']);
+        $inbound->update(['result' => $choice->handoff ? 'handoff' : 'chat_flow']);
     }
 
     private function proposeTiffin(InboundMessage $inbound, Customer $customer, Interpretation $interpretation, CarbonImmutable $localAt): void
