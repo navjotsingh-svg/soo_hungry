@@ -1,6 +1,6 @@
 @extends('layouts.staff')
 @section('content')
-    <a class="back" href="{{ route('bot.index') }}">Back to bot replies</a>
+    <a class="back" href="{{ route('bot.index') }}">Back to keywords</a>
     <header class="page">
         <div>
             <p class="kicker">Service</p>

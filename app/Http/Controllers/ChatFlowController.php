@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Messaging\ChatFlowGuide;
 use App\Domain\Shared\Auditor;
+use App\Models\BotReply;
 use App\Models\ChatFlow;
 use App\Models\ChatFlowOption;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,9 @@ class ChatFlowController extends StaffController
         return view('flows.index', [
             'flows' => $flows,
             'items' => $guide->menuItems($merchant),
+            'keywordCount' => BotReply::query()->where('merchant_id', $merchant->id)->where('active', true)->count(),
+            'flowCount' => $flows->where('active', true)->count(),
+            'startName' => $flows->firstWhere('is_start', true)?->name ?: 'None',
         ]);
     }
 

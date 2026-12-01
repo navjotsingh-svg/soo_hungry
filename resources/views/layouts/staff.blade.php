@@ -45,7 +45,7 @@
                 <p class="nav-label">Service</p>
                 <a class="nav-link {{ request()->routeIs('inbox.*') ? 'active' : '' }}" href="{{ route('inbox.index') }}">Live chat</a>
                 <a class="nav-link {{ request()->routeIs('flows.*') ? 'active' : '' }}" href="{{ route('flows.index') }}">Chat flows</a>
-                <a class="nav-link {{ request()->routeIs('bot.*') ? 'active' : '' }}" href="{{ route('bot.index') }}">Bot replies</a>
+                <a class="nav-link {{ request()->routeIs('bot.*') ? 'active' : '' }}" href="{{ route('bot.index') }}">Keywords</a>
                 @if ($currentMerchant->hasModule('cafe'))
                     <a class="nav-link {{ request()->routeIs('cafe.*') ? 'active' : '' }}" href="{{ route('cafe.index') }}">Pickup orders</a>
                 @endif

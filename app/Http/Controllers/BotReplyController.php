@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Messaging\ChatFlowGuide;
 use App\Domain\Shared\Auditor;
 use App\Models\BotReply;
+use App\Models\ChatFlow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -13,15 +15,21 @@ use Illuminate\View\View;
 
 class BotReplyController extends StaffController
 {
-    public function index(Request $request): View
+    public function index(Request $request, ChatFlowGuide $guide): View
     {
         $merchant = $this->merchant($request);
+        $guide->ensure($merchant);
         $replies = BotReply::query()
             ->where('merchant_id', $merchant->id)
             ->orderBy('question')
             ->get();
 
-        return view('bot.index', ['replies' => $replies]);
+        return view('bot.index', [
+            'replies' => $replies,
+            'keywordCount' => $replies->where('active', true)->count(),
+            'flowCount' => ChatFlow::query()->where('merchant_id', $merchant->id)->where('active', true)->count(),
+            'startName' => ChatFlow::query()->where('merchant_id', $merchant->id)->where('is_start', true)->value('name') ?: 'None',
+        ]);
     }
 
     public function store(Request $request, Auditor $auditor): RedirectResponse
@@ -97,9 +105,9 @@ class BotReplyController extends StaffController
             if ($line === '') {
                 continue;
             }
-            if (mb_strlen($line) < 3) {
+            if (mb_strlen($line) < 2) {
                 throw ValidationException::withMessages([
-                    'phrases' => 'Each phrase needs at least 3 characters.',
+                    'phrases' => 'Each keyword needs at least 2 characters.',
                 ]);
             }
             if (mb_strlen($line) > 160) {

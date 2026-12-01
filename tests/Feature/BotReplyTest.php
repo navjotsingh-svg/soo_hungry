@@ -58,6 +58,37 @@ class BotReplyTest extends TestCase
         );
     }
 
+    public function test_a_keyword_answers_before_the_start_flow(): void
+    {
+        $world = PilotWorld::merchant('Surrey Café', ['cafe']);
+        $session = ['merchant_id' => $world['merchant']->id];
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->post('/bot', [
+                'question' => 'Hello',
+                'phrases' => 'hi',
+                'reply' => 'Hello from Surrey Café.',
+                'active' => '1',
+            ])->assertRedirect('/bot');
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->get('/bot')
+            ->assertOk()
+            ->assertSee('Keyword auto-replies')
+            ->assertSee('Hello from Surrey Café.');
+
+        app(InboundProcessor::class)->simulate(
+            $world['merchant'],
+            '+16045550176',
+            'hi',
+            CarbonImmutable::parse('2026-11-26 10:00:00', 'America/Vancouver'),
+        );
+
+        $body = (string) OutboundNotification::query()->latest('id')->value('body');
+        $this->assertSame('Hello from Surrey Café.', $body);
+        $this->assertStringNotContainsString('What can we help you with?', $body);
+    }
+
     public function test_an_off_reply_and_another_location_do_not_answer(): void
     {
         $world = PilotWorld::merchant('Lets Tiffin', ['tiffin']);

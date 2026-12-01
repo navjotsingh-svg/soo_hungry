@@ -38,11 +38,14 @@ final class BotReplyBook
 
     private function matches(string $text, string $phrase): bool
     {
-        if (mb_strlen($phrase) < 3) {
+        if (mb_strlen($phrase) < 2) {
             return false;
         }
         if ($text === $phrase) {
             return true;
+        }
+        if (mb_strlen($phrase) < 3) {
+            return false;
         }
 
         return (bool) preg_match('/\b'.preg_quote($phrase, '/').'\b/u', $text);

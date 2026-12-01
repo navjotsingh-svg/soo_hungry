@@ -1,10 +1,10 @@
 @extends('layouts.staff')
 @section('content')
+    @include('automations.head', ['tab' => 'flows'])
     <header class="page">
         <div>
-            <p class="kicker">Service</p>
             <h1>Chat flows</h1>
-            <p class="lede">A new chat opens the start flow. Each number sends the customer to the next step, the restaurant menu, or a person.</p>
+            <p class="lede">A new chat opens the start flow after keywords. Each number sends the customer to the next step.</p>
         </div>
         <div class="page-actions">
             <a class="button" href="{{ route('flows.create') }}">Add flow</a>
