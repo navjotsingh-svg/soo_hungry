@@ -159,12 +159,14 @@ class WhatsAppConnectionController extends StaffController
         }
 
         $state = Str::random(40);
+        $redirectUri = route('whatsapp.meta.callback');
         $request->session()->put('whatsapp_meta_state', $state);
+        $request->session()->put('whatsapp_meta_redirect', $redirectUri);
 
         return redirect()->away($signup->authorizationUrl(
             $meta['app_id'],
             $meta['config_id'],
-            route('whatsapp.meta.callback'),
+            $redirectUri,
             $state,
             $data['signup_mode'] ?? 'cloud',
         ));
@@ -173,6 +175,10 @@ class WhatsAppConnectionController extends StaffController
     public function callback(Request $request, MetaEmbeddedSignup $signup, Auditor $auditor): RedirectResponse
     {
         $expected = (string) $request->session()->pull('whatsapp_meta_state');
+        $redirectUri = (string) $request->session()->pull('whatsapp_meta_redirect', '');
+        if ($redirectUri === '') {
+            $redirectUri = route('whatsapp.meta.callback');
+        }
         $state = (string) $request->query('state', '');
         if ($expected === '' || $state === '' || ! hash_equals($expected, $state)) {
             return redirect()->route('whatsapp.edit')->withErrors([
@@ -197,6 +203,7 @@ class WhatsAppConnectionController extends StaffController
                 null,
                 null,
                 $account?->display_number,
+                $redirectUri,
             );
         } catch (RuntimeException $exception) {
             return redirect()->route('whatsapp.edit')->withErrors(['meta' => $exception->getMessage()]);

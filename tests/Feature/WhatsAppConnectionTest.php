@@ -154,6 +154,46 @@ class WhatsAppConnectionTest extends TestCase
         $this->assertStringContainsString(urlencode(route('whatsapp.meta.callback')), $location);
     }
 
+    public function test_the_meta_callback_sends_the_same_redirect_address_used_to_open_meta(): void
+    {
+        $world = PilotWorld::merchant('Surrey Café', ['cafe']);
+        $session = ['merchant_id' => $world['merchant']->id];
+        $redirect = route('whatsapp.meta.callback');
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), 'oauth/access_token')) {
+                return Http::response(['access_token' => 'exchanged-token-123456']);
+            }
+            if (str_contains($request->url(), 'debug_token')) {
+                return Http::response(['data' => ['granular_scopes' => [
+                    ['scope' => 'whatsapp_business_management', 'target_ids' => ['555']],
+                ]]]);
+            }
+            if (str_contains($request->url(), 'phone_numbers')) {
+                return Http::response(['data' => [[
+                    'id' => '1099',
+                    'display_phone_number' => '+1 604-555-0188',
+                ]]]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->actingAs($world['user'])->withSession($session + [
+            'whatsapp_meta_state' => 'state-from-meta',
+            'whatsapp_meta_redirect' => $redirect,
+        ])->get('/whatsapp/meta/callback?code=signup-code&state=state-from-meta')
+            ->assertRedirect('/whatsapp');
+
+        Http::assertSent(function ($request) use ($redirect): bool {
+            return str_contains($request->url(), 'oauth/access_token')
+                && $request['redirect_uri'] === $redirect
+                && $request['code'] === 'signup-code';
+        });
+        $this->assertSame('connected', $world['account']->fresh()->status);
+        $this->assertSame('1099', $world['account']->fresh()->phone_number_id);
+    }
+
     public function test_service_cannot_open_the_whatsapp_connection(): void
     {
         $world = PilotWorld::merchant('Surrey Café', ['cafe']);

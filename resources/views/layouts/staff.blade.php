@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="{{ asset('brand/icon.png') }}">
     <link rel="stylesheet" href="{{ asset('css/staff.css') }}?v={{ filemtime(public_path('css/staff.css')) }}">
 </head>
-<body class="app-dark">
+<body class="app-warm">
 <a class="skip" href="#content">Skip to content</a>
 <div class="shell">
     <aside class="side">

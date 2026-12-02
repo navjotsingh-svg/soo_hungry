@@ -14,14 +14,18 @@ final class MetaEmbeddedSignup
     /**
      * @return array{access_token:string, phone_number_id:string, display_number:string, waba_id:?string}
      */
-    public function exchange(string $appId, string $appSecret, string $code, ?string $wabaId, ?string $phoneNumberId, ?string $fallbackDisplay): array
+    public function exchange(string $appId, string $appSecret, string $code, ?string $wabaId, ?string $phoneNumberId, ?string $fallbackDisplay, ?string $redirectUri = null): array
     {
         $version = (string) config('services.whatsapp.graph_version', 'v21.0');
-        $tokenResponse = Http::asForm()->timeout(15)->post("https://graph.facebook.com/{$version}/oauth/access_token", [
+        $body = [
             'client_id' => $appId,
             'client_secret' => $appSecret,
             'code' => $code,
-        ]);
+        ];
+        if ($redirectUri !== null && $redirectUri !== '') {
+            $body['redirect_uri'] = $redirectUri;
+        }
+        $tokenResponse = Http::asForm()->timeout(15)->post("https://graph.facebook.com/{$version}/oauth/access_token", $body);
         $token = $tokenResponse->json('access_token');
         if ($tokenResponse->failed() || ! is_string($token) || $token === '') {
             throw new RuntimeException($this->reason($tokenResponse) ?? 'Meta did not return a token. Try Connect with Meta again.');
