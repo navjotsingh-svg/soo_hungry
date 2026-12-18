@@ -23,7 +23,7 @@
                 <tbody>
                 @forelse ($customers as $customer)
                     <tr>
-                        <td><strong>{{ $customer->displayName() }}</strong></td>
+                        <td>{{ $customer->displayName() }}</td>
                         <td>{{ $customer->phoneDisplay() }}</td>
                         <td>{{ $customer->address ?: '—' }}</td>
                         <td class="num">{{ $customer->subscriptions_count }}</td>

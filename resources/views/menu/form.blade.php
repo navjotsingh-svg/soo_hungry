@@ -22,7 +22,7 @@
             <section class="card menu-panel">
                 <h2>Item</h2>
                 <label>Name
-                    <input name="name" value="{{ old('name', $item->name) }}" required maxlength="120" placeholder="Breakfast sandwich" autocomplete="off">
+                    <input class="dish-title" name="name" value="{{ old('name', $item->name) }}" required maxlength="120" placeholder="Breakfast sandwich" autocomplete="off">
                 </label>
                 <div class="menu-money">
                     <label>Price
@@ -45,9 +45,9 @@
                         <em>Customers can ask for this on WhatsApp. Clear it when the item is sold out.</em>
                     </span>
                 </label>
-                <label>Photo
+                <label class="photo-drop">Photo
                     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
-                    <span class="help">Optional. A new photo replaces the current one.</span>
+                    <span class="help">Optional. A new photo replaces the current one and shows on the ticket.</span>
                 </label>
                 @if ($item->photoUrl())
                     <label class="check">
@@ -81,13 +81,18 @@
         </form>
         <aside class="menu-preview">
             <p class="kicker">On the menu</p>
-            <article class="preview-card">
-                <img id="preview-photo" class="dish-photo" alt="" @if ($item->photoUrl()) src="{{ $item->photoUrl() }}" @else hidden @endif>
-                <span class="pill good" id="preview-status">Available</span>
-                <h2 id="preview-name">New item</h2>
-                <p class="preview-price"><strong id="preview-price">—</strong></p>
-                <p class="muted" id="preview-tax">before tax</p>
-                <div id="preview-groups"><p class="empty">No options yet.</p></div>
+            <article class="preview-card menu-ticket">
+                <div class="ticket-photo">
+                    <img id="preview-photo" class="dish-photo" alt="" @if ($item->photoUrl()) src="{{ $item->photoUrl() }}" @else hidden @endif>
+                    <span class="ticket-placeholder">Photo</span>
+                </div>
+                <div class="ticket-body">
+                    <span class="pill good" id="preview-status">Available</span>
+                    <h2 id="preview-name">New item</h2>
+                    <p class="preview-price"><strong id="preview-price">—</strong></p>
+                    <p class="muted" id="preview-tax">before tax</p>
+                    <div id="preview-groups"><p class="empty">No options yet.</p></div>
+                </div>
             </article>
             <p class="muted">WhatsApp adds the tax when it quotes the order.</p>
         </aside>

@@ -15,8 +15,10 @@
         <a class="logo-plate" href="{{ route('dashboard') }}">
             <img src="{{ asset('brand/logo.png') }}" alt="Soo Hungry" width="300" height="56">
         </a>
-        <p class="workspace-name">{{ $currentMerchant->name }}</p>
-        <p class="workspace-role">{{ $membership->role->label() }}</p>
+        <div class="workspace">
+            <p class="workspace-name">{{ $currentMerchant->name }}</p>
+            <p class="workspace-role">{{ $membership->role->label() }}</p>
+        </div>
         @if ($navMerchants->count() > 1)
             <form class="switch" method="post" action="{{ route('merchant.switch') }}">
                 @csrf

@@ -8,10 +8,12 @@
                     <a class="home-login" href="{{ route('login') }}">Staff login</a>
                 </nav>
                 <div class="legal-hero-copy">
-                    <p class="kicker">Policies</p>
+                    <p class="kicker">{{ ($policy ?? '') === 'about' ? 'Company' : 'Policies' }}</p>
                     <h1>@yield('heading')</h1>
                     <p class="lede">@yield('lede')</p>
-                    <p class="legal-updated">Updated 30 November 2026</p>
+                    @if (($policy ?? '') !== 'about')
+                        <p class="legal-updated">Updated 30 November 2026</p>
+                    @endif
                 </div>
             </div>
         </header>
@@ -20,6 +22,7 @@
                 <aside class="legal-side">
                     <p class="legal-side-label">Documents</p>
                     <nav aria-label="Policies">
+                        <a href="{{ route('about') }}" @if (($policy ?? '') === 'about') aria-current="page" @endif>About Us</a>
                         <a href="{{ route('privacy') }}" @if (($policy ?? '') === 'privacy') aria-current="page" @endif>Privacy Policy</a>
                         <a href="{{ route('terms') }}" @if (($policy ?? '') === 'terms') aria-current="page" @endif>Terms &amp; Conditions</a>
                         <a href="{{ route('data-deletion') }}" @if (($policy ?? '') === 'data-deletion') aria-current="page" @endif>Data Deletion</a>
@@ -28,6 +31,8 @@
                 </aside>
                 <article class="legal-sheet">
                     @yield('legal')
+                    <h2>Company</h2>
+                    @include('partials.company-address', ['omitStatement' => ($policy ?? '') === 'about'])
                 </article>
             </div>
         </div>

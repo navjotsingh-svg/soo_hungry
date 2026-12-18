@@ -100,11 +100,11 @@
                 <div class="home-foot-brand">
                     <img src="{{ asset('brand/icon.png') }}" alt="" width="36" height="36">
                     <div>
-                        <p>Soo Hungry</p>
-                        <span>WhatsApp for the counter and the kitchen</span>
+                        @include('partials.company-address')
                     </div>
                 </div>
                 <nav class="home-foot-links" aria-label="Policies">
+                    <a href="{{ route('about') }}">About Us</a>
                     <a href="{{ route('privacy') }}">Privacy Policy</a>
                     <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
                     <a href="{{ route('data-deletion') }}">Data Deletion</a>
