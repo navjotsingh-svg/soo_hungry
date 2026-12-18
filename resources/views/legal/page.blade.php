@@ -4,8 +4,11 @@
         <header class="legal-hero">
             <div class="legal-hero-inner">
                 <nav class="home-nav" aria-label="Soo Hungry">
-                    <a href="{{ route('home') }}"><img class="logo" src="{{ asset('brand/logo.png') }}" alt="Soo Hungry" width="220" height="42"></a>
-                    <a class="home-login" href="{{ route('login') }}">Staff login</a>
+                    <a class="home-brand" href="{{ route('home') }}"><img class="logo" src="{{ asset('brand/logo.png') }}" alt="Soo Hungry" width="220" height="42"></a>
+                    <div class="home-nav-links">
+                        <a href="{{ route('about') }}">About</a>
+                        <a class="home-login" href="{{ route('login') }}">Staff login</a>
+                    </div>
                 </nav>
                 <div class="legal-hero-copy">
                     <p class="kicker">{{ ($policy ?? '') === 'about' ? 'Company' : 'Policies' }}</p>

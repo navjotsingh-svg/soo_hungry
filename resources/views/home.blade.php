@@ -2,19 +2,24 @@
 @section('content')
     <div class="home">
         <section class="home-hero">
+            <div class="home-hero-glow" aria-hidden="true"></div>
             <div class="home-hero-inner">
                 <nav class="home-nav" aria-label="Soo Hungry">
-                    <img class="logo" src="{{ asset('brand/logo.png') }}" alt="Soo Hungry" width="300" height="56">
-                    <a class="home-login" href="{{ route('login') }}">Staff login</a>
+                    <a class="home-brand" href="{{ route('home') }}">
+                        <img class="logo" src="{{ asset('brand/logo.png') }}" alt="Soo Hungry" width="300" height="56">
+                    </a>
+                    <div class="home-nav-links">
+                        <a href="{{ route('about') }}">About</a>
+                        <a class="home-login" href="{{ route('login') }}">Staff login</a>
+                    </div>
                 </nav>
                 <div class="home-hero-grid">
-                    <div>
-                        <p class="kicker">WhatsApp for the counter and the kitchen</p>
-                        <h1>One number for pickup orders and tiffin.</h1>
-                        <p class="lede">A customer writes the merchant. A café gets one unpaid pickup in Clover. A tiffin kitchen gets a confirmed change on the packing list. A business doing both keeps a single staff inbox.</p>
+                    <div class="home-hero-copy">
+                        <p class="home-brand-mark">Soo Hungry</p>
+                        <h1>One number for pickup and tiffin.</h1>
+                        <p class="lede">Customers write on WhatsApp. The café or kitchen gets the order without retyping it.</p>
                         <div class="home-actions">
                             <a class="button" href="#locations">Choose a location</a>
-                            <a class="button quiet" href="{{ route('login') }}">Staff login</a>
                         </div>
                     </div>
                     <aside class="home-preview" aria-label="How a message becomes an order">
@@ -37,21 +42,27 @@
 
         <div class="home-body">
             <section class="home-steps" aria-label="How it works">
-                <article class="card home-step">
-                    <span>01</span>
-                    <h2>They write</h2>
-                    <p>A dish and a pickup time, or tomorrow’s breakfast, lunch, and dinner.</p>
-                </article>
-                <article class="card home-step">
-                    <span>02</span>
-                    <h2>They confirm</h2>
-                    <p>One YES sends one café order, or one change to the tiffin schedule.</p>
-                </article>
-                <article class="card home-step">
-                    <span>03</span>
-                    <h2>The kitchen gets it</h2>
-                    <p>Café tickets print through Clover. Tiffin meals land on the packing list.</p>
-                </article>
+                <header class="home-section-head">
+                    <p class="kicker">How it works</p>
+                    <h2>From chat to the kitchen</h2>
+                </header>
+                <ol class="home-step-list">
+                    <li class="home-step">
+                        <span>01</span>
+                        <h3>They write</h3>
+                        <p>A dish and a pickup time, or tomorrow’s breakfast, lunch, and dinner.</p>
+                    </li>
+                    <li class="home-step">
+                        <span>02</span>
+                        <h3>They confirm</h3>
+                        <p>One YES sends one café order, or one change to the tiffin schedule.</p>
+                    </li>
+                    <li class="home-step">
+                        <span>03</span>
+                        <h3>The kitchen gets it</h3>
+                        <p>Café tickets print through Clover. Tiffin meals land on the packing list.</p>
+                    </li>
+                </ol>
             </section>
 
             <section id="locations" class="home-places">
@@ -60,7 +71,6 @@
                         <p class="kicker">Locations</p>
                         <h2>Write the kitchen on WhatsApp</h2>
                     </div>
-                    <img src="{{ asset('brand/icon.png') }}" alt="" width="72" height="72">
                 </header>
                 @if ($merchants->isEmpty())
                     <p class="empty">No locations are open yet.</p>
@@ -68,11 +78,11 @@
                     <div class="home-grid">
                         @foreach ($merchants as $merchant)
                             @php($modules = $merchant->modules->where('enabled', true))
-                            <article class="card place">
+                            <article class="place">
                                 <div class="place-top">
                                     <img src="{{ asset('brand/icon.png') }}" alt="" width="48" height="48">
                                     <div>
-                                        <h2>{{ $merchant->name }}</h2>
+                                        <h3>{{ $merchant->name }}</h3>
                                         <p class="chips">
                                             @forelse ($modules as $module)
                                                 <span class="pill {{ $module->module === 'cafe' ? '' : 'good' }}">{{ $module->module === 'cafe' ? 'Café' : 'Tiffin' }}</span>
@@ -87,7 +97,7 @@
                                 @if ($links[$merchant->id])
                                     <div class="loc-actions">
                                         <a class="button" href="{{ $links[$merchant->id] }}">Message {{ $merchant->name }}</a>
-                                        <a href="{{ route('chat-link', $merchant) }}">Chat page</a>
+                                        <a class="place-chat" href="{{ route('chat-link', $merchant) }}">Chat page</a>
                                     </div>
                                 @endif
                             </article>
