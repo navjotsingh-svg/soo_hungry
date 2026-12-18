@@ -484,6 +484,15 @@ details.card summary + * { margin-top: 12px; }
     padding-inline: 22px;
     box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
 }
+.home-actions .button.quiet,
+.about-hero .button.quiet {
+    background: transparent;
+    color: #fff8f2;
+    border: 1px solid rgba(255, 248, 242, .4);
+    box-shadow: none;
+}
+.home-actions .button.quiet:hover,
+.about-hero .button.quiet:hover { background: rgba(255, 248, 242, .1); }
 .home-preview {
     background: linear-gradient(180deg, #fff, #fffaf4);
     color: var(--ink);
@@ -632,12 +641,78 @@ details.card summary + * { margin-top: 12px; }
 .home-foot-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .home-foot a { font-weight: 700; text-decoration: none; }
 .home-foot a:hover { text-decoration: underline; }
-.legal-page {
+.legal-page, .about-page {
     background:
         radial-gradient(720px 280px at 12% 18%, rgba(239, 106, 22, .06), transparent 70%),
         #f4eee4;
     min-height: 100vh;
 }
+.about-hero .home-brand-mark { margin-bottom: 12px; }
+.about-body { max-width: 1120px; margin: -48px auto 0; padding: 0 24px 72px; position: relative; }
+.about-section {
+    margin: 0 0 56px;
+    padding: 28px 28px 8px;
+    border: 1px solid rgba(224, 211, 192, .95);
+    border-radius: 28px;
+    background: rgba(255, 253, 248, .94);
+    box-shadow: 0 18px 40px rgba(74, 48, 24, .06);
+}
+.about-section .home-section-head { margin-bottom: 18px; }
+.about-copy { max-width: 68ch; }
+.about-copy p { color: #5a5148; font-size: 1.05rem; line-height: 1.55; }
+.about-serve {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+.about-serve-card {
+    padding: 20px 20px 18px;
+    border: 1px solid #eadfce;
+    border-radius: 20px;
+    background: #fff;
+}
+.about-serve-label {
+    margin: 0 0 8px;
+    color: var(--accent-deep);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+.about-serve-card h3 { margin: 0 0 8px; font-size: 1.35rem; color: #1d2a22; }
+.about-serve-card p { margin: 0; color: #5a5148; }
+.about-steps {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 28px;
+}
+.about-contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(220px, .7fr);
+    gap: 18px;
+    align-items: start;
+    margin-bottom: 18px;
+}
+.about-office {
+    padding: 20px;
+    border: 1px solid #eadfce;
+    border-radius: 20px;
+    background: #fff;
+}
+.about-office .company-address strong {
+    font-family: var(--display);
+    font-size: 1.35rem;
+    color: #1d2a22;
+}
+.about-office .company-address span { color: #5a5148; font-size: .98rem; }
+.about-links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 18px; }
+.about-links a { font-weight: 700; text-decoration: none; color: var(--accent-deep); }
+.about-links a:hover { text-decoration: underline; }
+.about-page .home-foot { margin-top: 8px; }
 .legal-hero {
     color: #f7f0e6;
     background:
@@ -650,6 +725,15 @@ details.card summary + * { margin-top: 12px; }
 .legal-hero-copy { max-width: 740px; margin-top: 52px; }
 .legal-hero .kicker { color: #ffb067; }
 .legal-hero h1 { font-family: var(--display); font-size: clamp(2.8rem, 5vw, 4.4rem); color: #fffaf4; line-height: .98; }
+.legal-hero.about-hero h1 {
+    font-family: var(--font);
+    font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+    font-weight: 600;
+    max-width: 18ch;
+    color: #ffd7b0;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
 .legal-hero .lede { color: #f0d7bf; max-width: 46ch; font-size: 1.12rem; margin-top: 16px; }
 .legal-updated { margin: 18px 0 0; color: #ffb067; font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .legal-body { max-width: 1120px; margin: -42px auto 0; padding: 0 24px 72px; position: relative; }
@@ -944,13 +1028,17 @@ fieldset .days { margin: 10px 0 14px; }
     .home-hero { min-height: 0; padding: 18px 16px 88px; }
     .home-hero-grid { margin-top: 36px; gap: 28px; }
     .home-preview { margin-top: 4px; animation: home-rise .9s .12s ease both; }
-    .home-body { margin-top: -36px; padding: 0 16px 48px; }
+    .home-body, .about-body { margin-top: -36px; padding: 0 16px 48px; }
     .home-steps { padding: 20px 18px 4px; }
     .home-step { padding-bottom: 18px; }
     .home-places-head { align-items: center; }
     .home-foot { flex-wrap: wrap; align-items: flex-start; }
+    .about-section { padding: 20px 18px 4px; margin-bottom: 28px; }
+    .about-serve, .about-steps, .about-contact-grid { display: block; }
+    .about-serve-card { margin-bottom: 12px; }
+    .about-office { margin-top: 12px; }
     .legal-hero { padding: 18px 16px 72px; }
-    .legal-hero h1 { max-width: none; }
+    .legal-hero h1, .about-hero h1 { max-width: none; }
     .legal-hero-copy { margin-top: 36px; }
     .legal-body { padding: 0 16px 48px; }
     .legal-layout { display: block; }

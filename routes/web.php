@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AccountPasswordController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BotReplyController;
@@ -26,7 +27,7 @@ use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
-Route::view('/about', 'legal.about', ['title' => 'About Us · Soo Hungry', 'policy' => 'about'])->name('about');
+Route::get('/about', AboutController::class)->name('about');
 Route::view('/privacy', 'legal.privacy', ['title' => 'Privacy Policy · Soo Hungry', 'policy' => 'privacy'])->name('privacy');
 Route::view('/terms', 'legal.terms', ['title' => 'Terms & Conditions · Soo Hungry', 'policy' => 'terms'])->name('terms');
 Route::view('/data-deletion', 'legal.data-deletion', ['title' => 'Data Deletion · Soo Hungry', 'policy' => 'data-deletion'])->name('data-deletion');
