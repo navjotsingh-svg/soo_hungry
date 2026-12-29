@@ -126,6 +126,7 @@
                     <div class="about-copy">
                         <p>Soo Hungry is a food and restaurant brand operated by Soo Hungry Inc., a company registered in Canada.</p>
                         <p>For an order, bill, or data request, contact the location you ordered from on WhatsApp. For company questions, write to the registered office.</p>
+                        <p>Website: <a href="{{ \App\Support\PublicUrl::to() }}">{{ \App\Support\PublicUrl::to() }}</a></p>
                         <p class="about-links">
                             <a href="{{ route('privacy') }}">Privacy Policy</a>
                             <a href="{{ route('terms') }}">Terms &amp; Conditions</a>

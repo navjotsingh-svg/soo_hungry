@@ -2,7 +2,7 @@
 @section('heading', 'Privacy Policy')
 @section('lede', 'What Soo Hungry keeps when a customer writes a location on WhatsApp, and who is allowed to see it.')
 @section('legal')
-    <p>Soo Hungry takes WhatsApp orders for a café and a tiffin kitchen. This page says what is stored and who can see it.</p>
+    <p>Soo Hungry takes WhatsApp orders for a café and a tiffin kitchen. This page says what is stored and who can see it. The public address of this policy is <a href="{{ \App\Support\PublicUrl::to('privacy') }}">{{ \App\Support\PublicUrl::to('privacy') }}</a>.</p>
     <h2>What is stored</h2>
     <p>A customer’s phone number, name, and the messages they send. A pickup order stores the items, the pickup time, and whether it was paid. A tiffin customer can also have a delivery address, diet, meal days, portion counts, and an unpaid balance. Staff accounts store a name, an email, a role, and a password.</p>
     <h2>Why</h2>

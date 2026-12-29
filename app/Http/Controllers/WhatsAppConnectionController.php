@@ -10,6 +10,7 @@ use App\Domain\Shared\Auditor;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
 use App\Support\PhoneNumber;
+use App\Support\PublicUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -159,7 +160,7 @@ class WhatsAppConnectionController extends StaffController
         }
 
         $state = Str::random(40);
-        $redirectUri = route('whatsapp.meta.callback');
+        $redirectUri = PublicUrl::to('whatsapp/meta/callback');
         $request->session()->put('whatsapp_meta_state', $state);
         $request->session()->put('whatsapp_meta_redirect', $redirectUri);
 
@@ -177,7 +178,7 @@ class WhatsAppConnectionController extends StaffController
         $expected = (string) $request->session()->pull('whatsapp_meta_state');
         $redirectUri = (string) $request->session()->pull('whatsapp_meta_redirect', '');
         if ($redirectUri === '') {
-            $redirectUri = route('whatsapp.meta.callback');
+            $redirectUri = PublicUrl::to('whatsapp/meta/callback');
         }
         $state = (string) $request->query('state', '');
         if ($expected === '' || $state === '' || ! hash_equals($expected, $state)) {

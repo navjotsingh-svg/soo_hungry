@@ -2,7 +2,7 @@
 @section('heading', 'Terms & Conditions')
 @section('lede', 'How a WhatsApp message becomes a pickup order or a tiffin change, and what the location and its staff agree to.')
 @section('legal')
-    <p>These terms cover use of Soo Hungry by a location and by a customer who writes that location on WhatsApp.</p>
+    <p>These terms cover use of Soo Hungry by a location and by a customer who writes that location on WhatsApp. The public address of these terms is <a href="{{ \App\Support\PublicUrl::to('terms') }}">{{ \App\Support\PublicUrl::to('terms') }}</a>.</p>
     <h2>The service</h2>
     <p>Soo Hungry turns a WhatsApp message into a café pickup or a tiffin schedule change. The location cooks the food and takes payment. Soo Hungry is the inbox, the menu, and the packing list.</p>
     <h2>Customers</h2>

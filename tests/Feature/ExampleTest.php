@@ -22,8 +22,9 @@ class ExampleTest extends TestCase
 
     public function test_the_policy_pages_are_public(): void
     {
-        $this->get('/privacy')->assertOk()->assertSee('Privacy Policy');
-        $this->get('/terms')->assertOk()->assertSee('Terms & Conditions');
-        $this->get('/data-deletion')->assertOk()->assertSee('Please delete my data.');
+        $this->get('/privacy')->assertOk()->assertSee('Privacy Policy')->assertSee('https://www.soohungry.com/privacy');
+        $this->get('/terms')->assertOk()->assertSee('Terms & Conditions')->assertSee('https://www.soohungry.com/terms');
+        $this->get('/data-deletion')->assertOk()->assertSee('Please delete my data.')->assertSee('https://www.soohungry.com/data-deletion');
+        $this->get('/about')->assertOk()->assertSee('https://www.soohungry.com');
     }
 }

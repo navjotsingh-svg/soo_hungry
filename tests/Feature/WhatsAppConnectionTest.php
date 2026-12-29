@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\StaffRole;
+use App\Support\PublicUrl;
 use App\Models\MerchantUser;
 use App\Models\OutboundNotification;
 use App\Models\WhatsAppTemplate;
@@ -151,14 +152,16 @@ class WhatsAppConnectionTest extends TestCase
         $this->assertStringStartsWith('https://www.facebook.com/', $location);
         $this->assertStringContainsString('client_id=1234567890', $location);
         $this->assertStringContainsString('config_id=99887766', $location);
-        $this->assertStringContainsString(urlencode(route('whatsapp.meta.callback')), $location);
+        $this->assertStringContainsString(urlencode(PublicUrl::to('whatsapp/meta/callback')), $location);
+        $this->assertStringContainsString(urlencode('https://www.soohungry.com/whatsapp/meta/callback'), $location);
     }
 
     public function test_the_meta_callback_sends_the_same_redirect_address_used_to_open_meta(): void
     {
         $world = PilotWorld::merchant('Surrey Café', ['cafe']);
         $session = ['merchant_id' => $world['merchant']->id];
-        $redirect = route('whatsapp.meta.callback');
+        $redirect = PublicUrl::to('whatsapp/meta/callback');
+        $this->assertSame('https://www.soohungry.com/whatsapp/meta/callback', $redirect);
 
         Http::fake(function ($request) {
             if (str_contains($request->url(), 'oauth/access_token')) {

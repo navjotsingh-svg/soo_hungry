@@ -2,7 +2,7 @@
 @section('heading', 'Data Deletion')
 @section('lede', 'Ask the location to remove your record. This page is also the data deletion instructions for the Soo Hungry Meta app.')
 @section('legal')
-    <p>You can ask a location to delete the record Soo Hungry keeps about you. This is also the data deletion instructions page for the Soo Hungry Meta app.</p>
+    <p>You can ask a location to delete the record Soo Hungry keeps about you. This is also the data deletion instructions page for the Soo Hungry Meta app. The public address of these instructions is <a href="{{ \App\Support\PublicUrl::to('data-deletion') }}">{{ \App\Support\PublicUrl::to('data-deletion') }}</a>.</p>
     <h2>How to ask</h2>
     <p>Send the location a WhatsApp message from the same number you use for orders: “Please delete my data.” You can also ask a staff member at that location and give them that phone number.</p>
     <h2>What is deleted</h2>
