@@ -58,6 +58,7 @@ class WhatsAppConnectionTest extends TestCase
             ->assertSee('Phone number')
             ->assertSee('Cloud API')
             ->assertSee('(604) 555-0100')
+            ->assertSee('Phone number is registered with Meta (CONNECTED).')
             ->assertDontSee('meta-token-1234567890');
 
         $this->message('PN_META_1', '+16045550199', 'menu', now('America/Vancouver')->format('Y-m-d H:i:s'));
@@ -98,6 +99,8 @@ class WhatsAppConnectionTest extends TestCase
             ->assertSee('Cloud API')
             ->assertSee('Coexistence')
             ->assertSee('Assign to company')
+            ->assertSee('Phone number')
+            ->assertSee('No Meta WhatsApp number is connected')
             ->assertSee('id="meta-connect-button"', false)
             ->assertSee('Save Meta app');
 

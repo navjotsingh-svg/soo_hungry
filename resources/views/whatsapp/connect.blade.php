@@ -1,9 +1,24 @@
 @extends('layouts.staff')
-@php($connected = (bool) $account?->access_token)
+@php
+    $connected = (bool) $account?->access_token;
+    $phoneLabel = $connected ? (\App\Support\PhoneNumber::display($account->display_number) ?: '—') : '—';
+    $verifiedLabel = $connected ? ($account->verified_name ?: $merchant->name) : '—';
+    $modeLabel = $connected ? ($account->connection_mode === 'coexistence' ? 'Coexistence' : 'Cloud API') : '—';
+    $wabaLabel = $connected ? ($account->waba_id ?: '—') : '—';
+    $phoneIdLabel = $connected ? ($account->phone_number_id ?: '—') : '—';
+    $businessLabel = $connected ? ($account->business_id ?: '—') : '—';
+    $connectedAt = $connected ? ($account->updated_at?->timezone($merchant->timezone)->format('d/m/Y, H:i:s') ?: '—') : '—';
+@endphp
 @section('content')
+    <div class="wa-page">
     <header class="page wa-head">
         <div class="wa-title">
-            <span class="wa-icon" aria-hidden="true">WA</span>
+            <span class="wa-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                    <path d="M5.2 18.4 4 21l2.8-1.1A8.4 8.4 0 1 0 5.2 18.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 10.2h6M9 13.2h4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+            </span>
             <div>
                 <h1>WhatsApp Business</h1>
                 <p class="lede">Connect a Cloud API number for {{ $merchant->name }}, or keep the WhatsApp Business app on the same number.</p>
@@ -12,48 +27,63 @@
         <span class="pill {{ $connected ? 'good' : 'warn' }}">{{ $connected ? 'Connected' : 'Not connected' }}</span>
     </header>
 
-    @if ($connected)
-        <article class="card wa-connected">
-            <div class="stat-grid">
-                <div class="stat-box">
-                    <span class="kicker">Phone number</span>
-                    <strong>{{ \App\Support\PhoneNumber::display($account->display_number) }}</strong>
-                </div>
-                <div class="stat-box">
-                    <span class="kicker">Verified name</span>
-                    <strong>{{ $account->verified_name ?: $merchant->name }}</strong>
-                </div>
-                <div class="stat-box">
-                    <span class="kicker">Connection mode</span>
-                    <strong>{{ $account->connection_mode === 'coexistence' ? 'Coexistence' : 'Cloud API' }}</strong>
-                </div>
-                <div class="stat-box">
-                    <span class="kicker">WABA ID</span>
-                    <strong>{{ $account->waba_id ?: '—' }}</strong>
-                </div>
-                <div class="stat-box">
-                    <span class="kicker">Phone number ID</span>
-                    <strong>{{ $account->phone_number_id }}</strong>
-                </div>
-                <div class="stat-box">
-                    <span class="kicker">Business ID</span>
-                    <strong>{{ $account->business_id ?: '—' }}</strong>
-                </div>
-                <div class="stat-box wide">
-                    <span class="kicker">Connected at</span>
-                    <strong>{{ $account->updated_at?->timezone($merchant->timezone)->format('d/m/Y, H:i:s') }}</strong>
-                </div>
+    <article class="card wa-connected">
+        <div class="stat-grid">
+            <div class="stat-box">
+                <span class="kicker">Phone number</span>
+                <strong>{{ $phoneLabel }}</strong>
             </div>
+            <div class="stat-box">
+                <span class="kicker">Verified name</span>
+                <strong>{{ $verifiedLabel }}</strong>
+            </div>
+            <div class="stat-box">
+                <span class="kicker">Connection mode</span>
+                <strong>{{ $modeLabel }}</strong>
+            </div>
+            <div class="stat-box">
+                <span class="kicker">WABA ID</span>
+                <strong>{{ $wabaLabel }}</strong>
+            </div>
+            <div class="stat-box">
+                <span class="kicker">Phone number ID</span>
+                <strong>{{ $phoneIdLabel }}</strong>
+            </div>
+            <div class="stat-box">
+                <span class="kicker">Business ID</span>
+                <strong>{{ $businessLabel }}</strong>
+            </div>
+            <div class="stat-box">
+                <span class="kicker">Connected at</span>
+                <strong>{{ $connectedAt }}</strong>
+            </div>
+        </div>
+        @if ($connected)
             <p class="banner good">Phone number is registered with Meta (CONNECTED).</p>
-        </article>
-    @endif
+        @else
+            <p class="banner">No Meta WhatsApp number is connected for {{ $merchant->name }} yet. After Connect with Meta finishes, the mobile number appears in Phone number.</p>
+        @endif
+    </article>
 
     <article class="card wa-connect">
         <h2>{{ $connected ? 'Connect another number' : 'Connect a number' }}</h2>
         @if ($metaReady)
             <label>Assign to company
-                <input value="{{ $merchant->name }}" readonly>
-                <span class="help">This number belongs to the current workspace. Switch workspace to connect a number for another location.</span>
+                @if (($navMerchants ?? collect())->count() > 1)
+                    <form method="post" action="{{ route('merchant.switch') }}" class="wa-assign">
+                        @csrf
+                        <input type="hidden" name="next" value="whatsapp">
+                        <select name="merchant_id" aria-label="Assign to company" onchange="this.form.requestSubmit()">
+                            @foreach ($navMerchants as $nav)
+                                <option value="{{ $nav->merchant_id }}" @selected($nav->merchant_id === $merchant->id)>{{ $nav->merchant->name }}</option>
+                            @endforeach
+                        </select>
+                        <button class="quiet" type="submit">Switch</button>
+                    </form>
+                @else
+                    <input value="{{ $merchant->name }}" readonly>
+                @endif
+                <span class="help">This number belongs to the selected company. Choose another location to connect a different number.</span>
             </label>
             <div class="signup-modes">
                 <label class="signup-mode">
@@ -71,8 +101,11 @@
                     </span>
                 </label>
             </div>
-            <button type="button" class="wa-meta-button" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
-            <p class="help wa-meta-help">Stay in the Meta window, add or choose the WhatsApp number, then click Finish. If the Meta window does not open, allow popups and add {{ $metaAllowedDomain }} to Meta App Dashboard → Facebook Login for Business → Allowed domains.</p>
+            <button type="button" class="wa-meta-button" id="meta-connect-button">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.2-1.5 1.5-1.5H16.5V4.1C16.2 4 15.2 4 14.1 4 11.6 4 10 5.5 10 8.3V11H7.5v3H10v7h3.5Z"/></svg>
+                {{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}
+            </button>
+            <p class="help wa-meta-help">If the Meta window does not open, allow popups and add {{ $metaAllowedDomain }} to Meta App Dashboard → Facebook Login for Business → Allowed domains.</p>
             <form method="post" action="{{ route('whatsapp.meta') }}" id="meta-signup-form" hidden>
                 @csrf
                 <input type="hidden" name="code" id="meta-signup-code">
@@ -236,6 +269,7 @@
             </fieldset>
         </form>
     </details>
+    </div>
     @if ($metaReady)
         <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
         <script>

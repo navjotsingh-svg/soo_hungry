@@ -14,7 +14,7 @@ class MerchantSwitchController extends Controller
     {
         $data = $request->validate([
             'merchant_id' => ['required', 'integer'],
-            'next' => ['nullable', 'in:pickup'],
+            'next' => ['nullable', 'in:pickup,whatsapp'],
         ]);
         $merchantId = (int) $data['merchant_id'];
         $belongs = MerchantUser::query()
@@ -27,6 +27,9 @@ class MerchantSwitchController extends Controller
 
         if (($data['next'] ?? null) === 'pickup') {
             return redirect()->route('cafe.index');
+        }
+        if (($data['next'] ?? null) === 'whatsapp') {
+            return redirect()->route('whatsapp.edit');
         }
 
         return redirect()->route('dashboard');
