@@ -1,26 +1,43 @@
 @extends('layouts.staff')
 @php($connected = (bool) $account?->access_token)
 @section('content')
-    <header class="page">
-        <div>
-            <p class="kicker">Account</p>
-            <h1>WhatsApp</h1>
-            <p class="lede">{{ $merchant->name }}. Connect the business number with Meta, or keep the WhatsApp Business app on the same number.</p>
+    <header class="page wa-head">
+        <div class="wa-title">
+            <span class="wa-icon" aria-hidden="true">WA</span>
+            <div>
+                <h1>WhatsApp Business</h1>
+                <p class="lede">Connect a Cloud API number for {{ $merchant->name }}, or keep the WhatsApp Business app on the same number.</p>
+            </div>
         </div>
         <span class="pill {{ $connected ? 'good' : 'warn' }}">{{ $connected ? 'Connected' : 'Not connected' }}</span>
     </header>
 
     @if ($connected)
-        <article class="card">
-            <h2>Cloud API</h2>
+        <article class="card wa-connected">
             <div class="stat-grid">
+                <div class="stat-box">
+                    <span class="kicker">Phone number</span>
+                    <strong>{{ \App\Support\PhoneNumber::display($account->display_number) }}</strong>
+                </div>
+                <div class="stat-box">
+                    <span class="kicker">Verified name</span>
+                    <strong>{{ $account->verified_name ?: $merchant->name }}</strong>
+                </div>
+                <div class="stat-box">
+                    <span class="kicker">Connection mode</span>
+                    <strong>{{ $account->connection_mode === 'coexistence' ? 'Coexistence' : 'Cloud API' }}</strong>
+                </div>
+                <div class="stat-box">
+                    <span class="kicker">WABA ID</span>
+                    <strong>{{ $account->waba_id ?: '—' }}</strong>
+                </div>
                 <div class="stat-box">
                     <span class="kicker">Phone number ID</span>
                     <strong>{{ $account->phone_number_id }}</strong>
                 </div>
                 <div class="stat-box">
                     <span class="kicker">Business ID</span>
-                    <strong>{{ $account->waba_id ?: '—' }}</strong>
+                    <strong>{{ $account->business_id ?: '—' }}</strong>
                 </div>
                 <div class="stat-box wide">
                     <span class="kicker">Connected at</span>
@@ -28,14 +45,16 @@
                 </div>
             </div>
             <p class="banner good">Phone number is registered with Meta (CONNECTED).</p>
-            <p class="muted">Customers message {{ \App\Support\PhoneNumber::display($account->display_number) }}. Replies go out through WhatsApp.</p>
         </article>
     @endif
 
-    <article class="card">
+    <article class="card wa-connect">
         <h2>{{ $connected ? 'Connect another number' : 'Connect a number' }}</h2>
         @if ($metaReady)
-            <p>Stay in the Meta window until you choose the WhatsApp number, then click Finish.</p>
+            <label>Assign to company
+                <input value="{{ $merchant->name }}" readonly>
+                <span class="help">This number belongs to the current workspace. Switch workspace to connect a number for another location.</span>
+            </label>
             <div class="signup-modes">
                 <label class="signup-mode">
                     <input type="radio" name="signup_mode" value="cloud" checked>
@@ -48,16 +67,19 @@
                     <input type="radio" name="signup_mode" value="coexistence">
                     <span>
                         <strong>Coexistence</strong>
-                        <span class="help">Keep the WhatsApp Business app and Cloud API on the same number.</span>
+                        <span class="help">Keep WhatsApp Business app + Cloud API on the same number.</span>
                     </span>
                 </label>
             </div>
-            <button type="button" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
+            <button type="button" class="wa-meta-button" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
+            <p class="help wa-meta-help">Stay in the Meta window, add or choose the WhatsApp number, then click Finish. If the Meta window does not open, allow popups and add {{ $metaAllowedDomain }} to Meta App Dashboard → Facebook Login for Business → Allowed domains.</p>
             <form method="post" action="{{ route('whatsapp.meta') }}" id="meta-signup-form" hidden>
                 @csrf
                 <input type="hidden" name="code" id="meta-signup-code">
                 <input type="hidden" name="phone_number_id" id="meta-signup-phone">
                 <input type="hidden" name="waba_id" id="meta-signup-waba">
+                <input type="hidden" name="business_id" id="meta-signup-business">
+                <input type="hidden" name="signup_mode" id="meta-signup-mode" value="cloud">
             </form>
         @else
             <form method="post" action="{{ route('whatsapp.meta.start') }}">
@@ -73,6 +95,9 @@
                     <input type="password" name="meta_app_secret" autocomplete="new-password" @unless ($metaSecretOnFile) required @endunless>
                     <span class="help">{{ $metaSecretOnFile ? 'An app secret is already on the server. Paste the secret from the Meta app if that one is not the live secret.' : 'From the Meta app. Stored encrypted and not shown again.' }}</span>
                 </label>
+                <label>Assign to company
+                    <input value="{{ $merchant->name }}" readonly>
+                </label>
                 <div class="signup-modes">
                     <label class="signup-mode">
                         <input type="radio" name="signup_mode" value="cloud" checked>
@@ -85,11 +110,11 @@
                         <input type="radio" name="signup_mode" value="coexistence">
                         <span>
                             <strong>Coexistence</strong>
-                            <span class="help">Keep the WhatsApp Business app and Cloud API on the same number.</span>
+                            <span class="help">Keep WhatsApp Business app + Cloud API on the same number.</span>
                         </span>
                     </label>
                 </div>
-                <button type="submit" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
+                <button type="submit" class="wa-meta-button" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
             </form>
         @endif
         @if ($connected)
@@ -214,7 +239,7 @@
     @if ($metaReady)
         <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
         <script>
-            const metaSignup = { code: '', phone: '', waba: '', finished: false, submitted: false };
+            const metaSignup = { code: '', phone: '', waba: '', business: '', finished: false, submitted: false };
             window.fbAsyncInit = function () {
                 FB.init({
                     appId: @json($metaAppId),
@@ -240,6 +265,7 @@
                 const data = payload.data || {};
                 metaSignup.phone = data.phone_number_id || metaSignup.phone;
                 metaSignup.waba = data.waba_id || (Array.isArray(data.waba_ids) ? data.waba_ids[0] : '') || metaSignup.waba;
+                metaSignup.business = data.business_id || metaSignup.business;
                 metaSignup.finished = payload.event === 'FINISH' || payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || metaSignup.finished;
                 submitMetaSignup();
             });
@@ -251,6 +277,8 @@
                 document.getElementById('meta-signup-code').value = metaSignup.code;
                 document.getElementById('meta-signup-phone').value = metaSignup.phone;
                 document.getElementById('meta-signup-waba').value = metaSignup.waba;
+                document.getElementById('meta-signup-business').value = metaSignup.business;
+                document.getElementById('meta-signup-mode').value = document.querySelector('input[name="signup_mode"]:checked')?.value || 'cloud';
                 document.getElementById('meta-signup-form').submit();
             }
             document.getElementById('meta-connect-button').addEventListener('click', function () {

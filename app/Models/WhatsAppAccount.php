@@ -12,9 +12,9 @@ class WhatsAppAccount extends Model
     protected $table = 'whatsapp_accounts';
 
     protected $fillable = [
-        'merchant_id', 'location_id', 'phone_number_id', 'waba_id', 'display_number',
-        'meta_app_id', 'meta_config_id', 'meta_app_secret',
-        'access_token', 'status', 'existing_number_status', 'production_access_confirmed_at',
+        'merchant_id', 'location_id', 'phone_number_id', 'waba_id', 'business_id', 'display_number',
+        'verified_name', 'meta_app_id', 'meta_config_id', 'meta_app_secret',
+        'access_token', 'status', 'connection_mode', 'existing_number_status', 'production_access_confirmed_at',
         'google_chat_status',
     ];
 

@@ -12,9 +12,9 @@ use RuntimeException;
 final class MetaEmbeddedSignup
 {
     /**
-     * @return array{access_token:string, phone_number_id:string, display_number:string, waba_id:?string}
+     * @return array{access_token:string, phone_number_id:string, display_number:string, verified_name:?string, waba_id:?string, business_id:?string}
      */
-    public function exchange(string $appId, string $appSecret, string $code, ?string $wabaId, ?string $phoneNumberId, ?string $fallbackDisplay, ?string $redirectUri = null): array
+    public function exchange(string $appId, string $appSecret, string $code, ?string $wabaId, ?string $phoneNumberId, ?string $fallbackDisplay, ?string $redirectUri = null, ?string $businessId = null): array
     {
         $version = (string) config('services.whatsapp.graph_version', 'v21.0');
         $body = [
@@ -42,27 +42,34 @@ final class MetaEmbeddedSignup
             throw new RuntimeException('Meta signed in, but did not return a WhatsApp number. Add the number in the popup, then try again.');
         }
 
+        $resolvedWaba = $wabaId !== null && $wabaId !== '' ? $wabaId : null;
+
         return [
             'access_token' => $token,
             'phone_number_id' => $number['id'],
             'display_number' => $display,
-            'waba_id' => $wabaId !== null && $wabaId !== '' ? $wabaId : null,
+            'verified_name' => $number['verified_name'],
+            'waba_id' => $resolvedWaba,
+            'business_id' => $businessId !== null && $businessId !== ''
+                ? $businessId
+                : $this->businessFromWaba($version, $token, $resolvedWaba),
         ];
     }
 
     /**
-     * @return array{id:string, display:?string}
+     * @return array{id:string, display:?string, verified_name:?string}
      */
     private function phone(string $version, string $token, ?string $wabaId, ?string $phoneNumberId): array
     {
         if ($phoneNumberId !== null && $phoneNumberId !== '') {
             $one = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/{$phoneNumberId}", [
-                'fields' => 'display_phone_number',
+                'fields' => 'display_phone_number,verified_name',
             ]);
             if ($one->successful()) {
                 return [
                     'id' => $phoneNumberId,
                     'display' => is_string($one->json('display_phone_number')) ? $one->json('display_phone_number') : null,
+                    'verified_name' => is_string($one->json('verified_name')) ? $one->json('verified_name') : null,
                 ];
             }
         }
@@ -71,7 +78,9 @@ final class MetaEmbeddedSignup
             throw new RuntimeException('Meta signed in, but did not return a WhatsApp number. Choose the number on Meta’s page, then try again.');
         }
 
-        $list = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/{$wabaId}/phone_numbers");
+        $list = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/{$wabaId}/phone_numbers", [
+            'fields' => 'id,display_phone_number,verified_name',
+        ]);
         if ($list->failed()) {
             throw new RuntimeException($this->reason($list) ?? 'Meta did not return the WhatsApp numbers for this business.');
         }
@@ -92,7 +101,28 @@ final class MetaEmbeddedSignup
         return [
             'id' => (string) ($chosen['id'] ?? ''),
             'display' => is_string($chosen['display_phone_number'] ?? null) ? $chosen['display_phone_number'] : null,
+            'verified_name' => is_string($chosen['verified_name'] ?? null) ? $chosen['verified_name'] : null,
         ];
+    }
+
+    private function businessFromWaba(string $version, string $token, ?string $wabaId): ?string
+    {
+        if ($wabaId === null || $wabaId === '') {
+            return null;
+        }
+
+        $waba = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/{$wabaId}", [
+            'fields' => 'owner_business_info',
+        ]);
+        $id = $waba->json('owner_business_info.id');
+        if (is_string($id) && $id !== '') {
+            return $id;
+        }
+        if (is_numeric($id)) {
+            return (string) $id;
+        }
+
+        return null;
     }
 
     public function authorizationUrl(string $appId, string $configId, string $redirectUri, string $state, string $mode): string

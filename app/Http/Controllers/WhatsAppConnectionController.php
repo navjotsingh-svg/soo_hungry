@@ -35,6 +35,7 @@ class WhatsAppConnectionController extends StaffController
             'metaConfigId' => $meta['config_id'],
             'metaGraphVersion' => (string) config('services.whatsapp.graph_version', 'v21.0'),
             'metaSecretOnFile' => ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== '' && ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== null,
+            'metaAllowedDomain' => parse_url(PublicUrl::base(), PHP_URL_HOST) ?: 'www.soohungry.com',
             'templates' => WhatsAppTemplate::query()->where('merchant_id', $merchant->id)->orderBy('name')->get(),
         ]);
     }
@@ -89,6 +90,8 @@ class WhatsAppConnectionController extends StaffController
             'code' => ['required', 'string', 'max:2000'],
             'phone_number_id' => ['nullable', 'string', 'max:64'],
             'waba_id' => ['nullable', 'string', 'max:64'],
+            'business_id' => ['nullable', 'string', 'max:64'],
+            'signup_mode' => ['nullable', 'in:cloud,coexistence'],
         ]);
         $meta = $this->metaCredentials($account);
         if ($meta['app_id'] === '' || $meta['config_id'] === '' || $meta['app_secret'] === '') {
@@ -105,6 +108,8 @@ class WhatsAppConnectionController extends StaffController
                 filled($data['waba_id'] ?? null) ? trim((string) $data['waba_id']) : null,
                 filled($data['phone_number_id'] ?? null) ? trim((string) $data['phone_number_id']) : null,
                 $account?->display_number,
+                null,
+                filled($data['business_id'] ?? null) ? trim((string) $data['business_id']) : null,
             );
         } catch (RuntimeException $exception) {
             throw ValidationException::withMessages(['meta' => $exception->getMessage()]);
@@ -112,8 +117,11 @@ class WhatsAppConnectionController extends StaffController
 
         $this->storeConnection($request, $auditor, $account, $merchant->id, $account?->location_id ?? $merchant->locations()->value('id'), [
             'display_number' => $connected['display_number'],
+            'verified_name' => $connected['verified_name'] ?? null,
             'phone_number_id' => $connected['phone_number_id'],
             'waba_id' => $connected['waba_id'] ?? $account?->waba_id,
+            'business_id' => $connected['business_id'] ?? $account?->business_id,
+            'connection_mode' => $data['signup_mode'] ?? 'cloud',
             'access_token' => $connected['access_token'],
         ]);
 
@@ -164,6 +172,7 @@ class WhatsAppConnectionController extends StaffController
         $redirectUri = PublicUrl::to('whatsapp/meta/callback');
         $request->session()->put('whatsapp_meta_state', $state);
         $request->session()->put('whatsapp_meta_redirect', $redirectUri);
+        $request->session()->put('whatsapp_meta_mode', $data['signup_mode'] ?? 'cloud');
 
         return redirect()->away($signup->authorizationUrl(
             $meta['app_id'],
@@ -213,8 +222,11 @@ class WhatsAppConnectionController extends StaffController
 
         $this->storeConnection($request, $auditor, $account, $merchant->id, $account?->location_id ?? $merchant->locations()->value('id'), [
             'display_number' => $connected['display_number'],
+            'verified_name' => $connected['verified_name'] ?? null,
             'phone_number_id' => $connected['phone_number_id'],
             'waba_id' => $connected['waba_id'] ?? $account?->waba_id,
+            'business_id' => $connected['business_id'] ?? $account?->business_id,
+            'connection_mode' => (string) $request->session()->pull('whatsapp_meta_mode', 'cloud'),
             'access_token' => $connected['access_token'],
         ]);
 
@@ -256,8 +268,11 @@ class WhatsAppConnectionController extends StaffController
 
         $this->storeConnection($request, $auditor, $account, $merchant->id, $account?->location_id ?? $merchant->locations()->value('id'), [
             'display_number' => $number,
+            'verified_name' => $account?->verified_name,
             'phone_number_id' => trim($data['phone_number_id']),
             'waba_id' => filled($data['waba_id'] ?? null) ? trim((string) $data['waba_id']) : null,
+            'business_id' => $account?->business_id,
+            'connection_mode' => $account?->connection_mode ?: 'cloud',
             'access_token' => $token !== '' ? $token : null,
         ]);
 
@@ -374,7 +389,7 @@ class WhatsAppConnectionController extends StaffController
     }
 
     /**
-     * @param  array{display_number:string, phone_number_id:string, waba_id:?string, access_token:?string}  $fields
+     * @param  array{display_number:string, phone_number_id:string, waba_id:?string, access_token:?string, verified_name?:?string, business_id?:?string, connection_mode?:?string}  $fields
      */
     private function storeConnection(Request $request, Auditor $auditor, ?WhatsAppAccount $account, int $merchantId, mixed $locationId, array $fields): WhatsAppAccount
     {
@@ -398,9 +413,14 @@ class WhatsAppConnectionController extends StaffController
             'merchant_id' => $merchantId,
             'location_id' => $locationId,
             'display_number' => $fields['display_number'],
+            'verified_name' => $fields['verified_name'] ?? $account?->verified_name,
             'phone_number_id' => $fields['phone_number_id'],
             'waba_id' => $fields['waba_id'],
+            'business_id' => $fields['business_id'] ?? $account?->business_id,
             'status' => 'connected',
+            'connection_mode' => in_array($fields['connection_mode'] ?? '', ['cloud', 'coexistence'], true)
+                ? $fields['connection_mode']
+                : ($account?->connection_mode ?: 'cloud'),
         ];
         if ($fields['access_token'] !== null && $fields['access_token'] !== '') {
             $payload['access_token'] = $fields['access_token'];

@@ -55,6 +55,9 @@ class WhatsAppConnectionTest extends TestCase
             ->get('/whatsapp')
             ->assertOk()
             ->assertSee('Connected')
+            ->assertSee('Phone number')
+            ->assertSee('Cloud API')
+            ->assertSee('(604) 555-0100')
             ->assertDontSee('meta-token-1234567890');
 
         $this->message('PN_META_1', '+16045550199', 'menu', now('America/Vancouver')->format('Y-m-d H:i:s'));
@@ -90,8 +93,11 @@ class WhatsAppConnectionTest extends TestCase
             ->get('/whatsapp')
             ->assertOk()
             ->assertSee('Connect with Meta')
+            ->assertSee('WhatsApp Business')
+            ->assertSee('Connect a number')
             ->assertSee('Cloud API')
             ->assertSee('Coexistence')
+            ->assertSee('Assign to company')
             ->assertSee('id="meta-connect-button"', false)
             ->assertSee('Save Meta app');
 
@@ -119,6 +125,8 @@ class WhatsAppConnectionTest extends TestCase
                 'code' => 'signup-code',
                 'phone_number_id' => '1099',
                 'waba_id' => '555',
+                'business_id' => 'biz-9',
+                'signup_mode' => 'cloud',
             ])->assertRedirect('/whatsapp');
 
         $account = $world['account']->fresh();
@@ -126,6 +134,8 @@ class WhatsAppConnectionTest extends TestCase
         $this->assertSame('1099', $account->phone_number_id);
         $this->assertSame('+16045550188', $account->display_number);
         $this->assertSame('555', $account->waba_id);
+        $this->assertSame('biz-9', $account->business_id);
+        $this->assertSame('cloud', $account->connection_mode);
         $this->assertSame('connected', $account->status);
 
         $this->actingAs($world['user'])->withSession($session)

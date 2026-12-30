@@ -1086,6 +1086,30 @@ fieldset .days { margin: 10px 0 14px; }
 .signup-mode input { position: absolute; opacity: 0; }
 .signup-mode:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .signup-mode .help { font-weight: 500; }
+.wa-head { align-items: center; }
+.wa-title { display: flex; gap: 14px; align-items: flex-start; }
+.wa-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: #e8f6ee;
+    color: #176b45;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    flex: none;
+}
+.wa-connect label input[readonly] { background: #f7f4ee; color: var(--ink); }
+.wa-meta-button {
+    background: #128c7e;
+    border-color: #128c7e;
+    color: #fff;
+}
+.wa-meta-button:hover { background: #0e7368; border-color: #0e7368; }
+.wa-meta-help { margin: 12px 0 0; max-width: 46rem; }
+.wa-connected .stat-box { background: #f7f8fa; }
 button.danger {
     margin-top: 14px;
     background: transparent;
