@@ -101,11 +101,12 @@
                     </span>
                 </label>
             </div>
+            <p class="banner" id="meta-signup-error" hidden></p>
             <button type="button" class="wa-meta-button" id="meta-connect-button">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.2-1.5 1.5-1.5H16.5V4.1C16.2 4 15.2 4 14.1 4 11.6 4 10 5.5 10 8.3V11H7.5v3H10v7h3.5Z"/></svg>
                 {{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}
             </button>
-            <p class="help wa-meta-help">If the Meta window does not open, allow popups and add {{ $metaAllowedDomain }} to Meta App Dashboard → Facebook Login for Business → Allowed domains.</p>
+            <p class="help wa-meta-help">Meta configuration {{ $metaConfigId }} is opening the popup. The popup asks for a WhatsApp number only when that ID is a WhatsApp Embedded Signup configuration with Cloud API selected. If the Meta window does not open, allow popups and add {{ $metaAllowedDomain }} to Meta App Dashboard → Facebook Login for Business → Allowed domains.</p>
             <form method="post" action="{{ route('whatsapp.meta') }}" id="meta-signup-form" hidden>
                 @csrf
                 <input type="hidden" name="code" id="meta-signup-code">
@@ -273,7 +274,7 @@
     @if ($metaReady)
         <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
         <script>
-            const metaSignup = { code: '', phone: '', waba: '', business: '', finished: false, submitted: false };
+            const metaSignup = { code: '', phone: '', waba: '', business: '', finished: false, submitted: false, wait: 0 };
             window.fbAsyncInit = function () {
                 FB.init({
                     appId: @json($metaAppId),
@@ -282,6 +283,15 @@
                     version: @json($metaGraphVersion),
                 });
             };
+            function showMetaError(message) {
+                const box = document.getElementById('meta-signup-error');
+                if (!box) {
+                    window.alert(message);
+                    return;
+                }
+                box.hidden = false;
+                box.textContent = message;
+            }
             window.addEventListener('message', function (event) {
                 if (!event.origin.endsWith('.facebook.com')) {
                     return;
@@ -293,7 +303,12 @@
                 if (!payload || payload.type !== 'WA_EMBEDDED_SIGNUP') {
                     return;
                 }
-                if (payload.event === 'CANCEL' || payload.event === 'ERROR') {
+                if (payload.event === 'CANCEL') {
+                    showMetaError('Meta closed before a WhatsApp number was added. Open Connect with Meta again and finish the number step.');
+                    return;
+                }
+                if (payload.event === 'ERROR') {
+                    showMetaError((payload.data && payload.data.error_message) || 'Meta could not add the WhatsApp number. Try Connect with Meta again.');
                     return;
                 }
                 const data = payload.data || {};
@@ -304,7 +319,7 @@
                 submitMetaSignup();
             });
             function submitMetaSignup() {
-                if (metaSignup.submitted || !metaSignup.code || !metaSignup.waba) {
+                if (metaSignup.submitted || !metaSignup.code) {
                     return;
                 }
                 metaSignup.submitted = true;
@@ -320,13 +335,30 @@
                     window.alert('Meta’s sign-in is still loading. Try Connect with Meta again in a moment.');
                     return;
                 }
+                const errorBox = document.getElementById('meta-signup-error');
+                if (errorBox) {
+                    errorBox.hidden = true;
+                    errorBox.textContent = '';
+                }
+                metaSignup.code = '';
+                metaSignup.phone = '';
+                metaSignup.waba = '';
+                metaSignup.business = '';
+                metaSignup.finished = false;
+                metaSignup.submitted = false;
                 const coexistence = document.querySelector('input[name="signup_mode"]:checked')?.value === 'coexistence';
                 FB.login(function (response) {
                     if (!response.authResponse || !response.authResponse.code) {
+                        showMetaError('Meta closed without connecting a WhatsApp number.');
                         return;
                     }
                     metaSignup.code = response.authResponse.code;
-                    submitMetaSignup();
+                    if (metaSignup.waba) {
+                        submitMetaSignup();
+                        return;
+                    }
+                    clearTimeout(metaSignup.wait);
+                    metaSignup.wait = setTimeout(submitMetaSignup, 1500);
                 }, {
                     config_id: @json($metaConfigId),
                     response_type: 'code',

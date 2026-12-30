@@ -116,6 +116,7 @@ class WhatsAppConnectionTest extends TestCase
             ->assertSee('id="meta-connect-button"', false)
             ->assertSee('connect.facebook.net/en_US/sdk.js', false)
             ->assertSee('id="meta-signup-form"', false)
+            ->assertSee('WhatsApp Embedded Signup configuration')
             ->assertDontSee('test-secret');
 
         Http::fake([
@@ -250,6 +251,58 @@ class WhatsAppConnectionTest extends TestCase
         $this->assertSame('connected', $world['account']->fresh()->status);
         $this->assertSame('1099', $world['account']->fresh()->phone_number_id);
         $this->assertSame('555', $world['account']->fresh()->waba_id);
+    }
+
+    public function test_meta_signup_recovers_the_number_when_the_popup_sends_only_a_code(): void
+    {
+        $world = PilotWorld::merchant('Lets Tiffin', ['tiffin']);
+        $session = ['merchant_id' => $world['merchant']->id];
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->post('/whatsapp/setup', [
+                'meta_app_id' => '1234567890',
+                'meta_config_id' => '99887766',
+            ])->assertRedirect('/whatsapp');
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), 'oauth/access_token')) {
+                return Http::response(['access_token' => 'exchanged-token-123456']);
+            }
+            if (str_contains($request->url(), 'debug_token')) {
+                return Http::response(['data' => ['granular_scopes' => [
+                    ['scope' => 'whatsapp_business_management', 'target_ids' => ['555']],
+                ]]]);
+            }
+            if (str_contains($request->url(), 'phone_numbers')) {
+                return Http::response(['data' => [[
+                    'id' => '1099',
+                    'display_phone_number' => '+1 604-555-0110',
+                    'verified_name' => 'Lets Tiffin',
+                ]]]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->post('/whatsapp/meta', [
+                'code' => 'signup-code',
+                'signup_mode' => 'cloud',
+            ])->assertRedirect('/whatsapp');
+
+        $account = $world['account']->fresh();
+        $this->assertSame('connected', $account->status);
+        $this->assertSame('1099', $account->phone_number_id);
+        $this->assertSame('+16045550110', $account->display_number);
+        $this->assertSame('555', $account->waba_id);
+
+        $this->actingAs($world['user'])->withSession($session)
+            ->get('/whatsapp')
+            ->assertOk()
+            ->assertSee('Connected')
+            ->assertSee('(604) 555-0110')
+            ->assertSee('Lets Tiffin')
+            ->assertDontSee('No Meta WhatsApp number is connected');
     }
 
     public function test_service_cannot_open_the_whatsapp_connection(): void
