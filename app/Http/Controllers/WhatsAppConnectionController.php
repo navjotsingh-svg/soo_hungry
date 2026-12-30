@@ -33,6 +33,7 @@ class WhatsAppConnectionController extends StaffController
             'metaReady' => $meta['app_id'] !== '' && $meta['config_id'] !== '' && $meta['app_secret'] !== '',
             'metaAppId' => $meta['app_id'],
             'metaConfigId' => $meta['config_id'],
+            'metaGraphVersion' => (string) config('services.whatsapp.graph_version', 'v21.0'),
             'metaSecretOnFile' => ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== '' && ($account?->meta_app_secret ?: config('services.whatsapp.app_secret')) !== null,
             'templates' => WhatsAppTemplate::query()->where('merchant_id', $merchant->id)->orderBy('name')->get(),
         ]);

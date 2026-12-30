@@ -34,21 +34,8 @@
 
     <article class="card">
         <h2>{{ $connected ? 'Connect another number' : 'Connect a number' }}</h2>
-        <form method="post" action="{{ route('whatsapp.meta.start') }}">
-            @csrf
-            @unless ($metaReady)
-                <p>Meta’s website opens from this button. Save the app ID and configuration ID from your Meta app. The app secret is checked when Meta sends you back.</p>
-                <label>Meta app ID
-                    <input name="meta_app_id" value="{{ old('meta_app_id', $account?->meta_app_id ?: $metaAppId) }}" required>
-                </label>
-                <label>Embedded Signup configuration ID
-                    <input name="meta_config_id" value="{{ old('meta_config_id', $account?->meta_config_id ?: $metaConfigId) }}" required>
-                </label>
-                <label>App secret
-                    <input type="password" name="meta_app_secret" autocomplete="new-password" @unless ($metaSecretOnFile) required @endunless>
-                    <span class="help">{{ $metaSecretOnFile ? 'An app secret is already on the server. Paste the secret from the Meta app if that one is not the live secret.' : 'From the Meta app. Stored encrypted and not shown again.' }}</span>
-                </label>
-            @endunless
+        @if ($metaReady)
+            <p>Stay in the Meta window until you choose the WhatsApp number, then click Finish.</p>
             <div class="signup-modes">
                 <label class="signup-mode">
                     <input type="radio" name="signup_mode" value="cloud" checked>
@@ -65,8 +52,46 @@
                     </span>
                 </label>
             </div>
-            <button type="submit" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
-        </form>
+            <button type="button" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
+            <form method="post" action="{{ route('whatsapp.meta') }}" id="meta-signup-form" hidden>
+                @csrf
+                <input type="hidden" name="code" id="meta-signup-code">
+                <input type="hidden" name="phone_number_id" id="meta-signup-phone">
+                <input type="hidden" name="waba_id" id="meta-signup-waba">
+            </form>
+        @else
+            <form method="post" action="{{ route('whatsapp.meta.start') }}">
+                @csrf
+                <p>Meta’s website opens from this button. Save the app ID and configuration ID from your Meta app. The app secret is checked when Meta sends you back.</p>
+                <label>Meta app ID
+                    <input name="meta_app_id" value="{{ old('meta_app_id', $account?->meta_app_id ?: $metaAppId) }}" required>
+                </label>
+                <label>Embedded Signup configuration ID
+                    <input name="meta_config_id" value="{{ old('meta_config_id', $account?->meta_config_id ?: $metaConfigId) }}" required>
+                </label>
+                <label>App secret
+                    <input type="password" name="meta_app_secret" autocomplete="new-password" @unless ($metaSecretOnFile) required @endunless>
+                    <span class="help">{{ $metaSecretOnFile ? 'An app secret is already on the server. Paste the secret from the Meta app if that one is not the live secret.' : 'From the Meta app. Stored encrypted and not shown again.' }}</span>
+                </label>
+                <div class="signup-modes">
+                    <label class="signup-mode">
+                        <input type="radio" name="signup_mode" value="cloud" checked>
+                        <span>
+                            <strong>Cloud API</strong>
+                            <span class="help">API-only number. Registers with a PIN after connect.</span>
+                        </span>
+                    </label>
+                    <label class="signup-mode">
+                        <input type="radio" name="signup_mode" value="coexistence">
+                        <span>
+                            <strong>Coexistence</strong>
+                            <span class="help">Keep the WhatsApp Business app and Cloud API on the same number.</span>
+                        </span>
+                    </label>
+                </div>
+                <button type="submit" id="meta-connect-button">{{ $connected ? 'Connect another with Meta' : 'Connect with Meta' }}</button>
+            </form>
+        @endif
         @if ($connected)
             <form method="post" action="{{ route('whatsapp.disconnect') }}">
                 @csrf
@@ -186,4 +211,69 @@
             </fieldset>
         </form>
     </details>
+    @if ($metaReady)
+        <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+        <script>
+            const metaSignup = { code: '', phone: '', waba: '', finished: false, submitted: false };
+            window.fbAsyncInit = function () {
+                FB.init({
+                    appId: @json($metaAppId),
+                    autoLogAppEvents: true,
+                    xfbml: true,
+                    version: @json($metaGraphVersion),
+                });
+            };
+            window.addEventListener('message', function (event) {
+                if (!event.origin.endsWith('.facebook.com')) {
+                    return;
+                }
+                let payload = event.data;
+                if (typeof payload === 'string') {
+                    try { payload = JSON.parse(payload); } catch (error) { return; }
+                }
+                if (!payload || payload.type !== 'WA_EMBEDDED_SIGNUP') {
+                    return;
+                }
+                if (payload.event === 'CANCEL' || payload.event === 'ERROR') {
+                    return;
+                }
+                const data = payload.data || {};
+                metaSignup.phone = data.phone_number_id || metaSignup.phone;
+                metaSignup.waba = data.waba_id || (Array.isArray(data.waba_ids) ? data.waba_ids[0] : '') || metaSignup.waba;
+                metaSignup.finished = payload.event === 'FINISH' || payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || metaSignup.finished;
+                submitMetaSignup();
+            });
+            function submitMetaSignup() {
+                if (metaSignup.submitted || !metaSignup.code || !metaSignup.waba) {
+                    return;
+                }
+                metaSignup.submitted = true;
+                document.getElementById('meta-signup-code').value = metaSignup.code;
+                document.getElementById('meta-signup-phone').value = metaSignup.phone;
+                document.getElementById('meta-signup-waba').value = metaSignup.waba;
+                document.getElementById('meta-signup-form').submit();
+            }
+            document.getElementById('meta-connect-button').addEventListener('click', function () {
+                if (typeof FB === 'undefined') {
+                    window.alert('Meta’s sign-in is still loading. Try Connect with Meta again in a moment.');
+                    return;
+                }
+                const coexistence = document.querySelector('input[name="signup_mode"]:checked')?.value === 'coexistence';
+                FB.login(function (response) {
+                    if (!response.authResponse || !response.authResponse.code) {
+                        return;
+                    }
+                    metaSignup.code = response.authResponse.code;
+                    submitMetaSignup();
+                }, {
+                    config_id: @json($metaConfigId),
+                    response_type: 'code',
+                    override_default_response_type: true,
+                    extras: coexistence
+                        ? { setup: {}, featureType: 'whatsapp_business_app_onboarding' }
+                        : { setup: {} },
+                });
+            });
+        </script>
+    @endif
 @endsection

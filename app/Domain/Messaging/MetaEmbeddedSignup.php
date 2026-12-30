@@ -31,8 +31,9 @@ final class MetaEmbeddedSignup
             throw new RuntimeException($this->reason($tokenResponse) ?? 'Meta did not return a token. Try Connect with Meta again.');
         }
 
-        if (($wabaId === null || $wabaId === '') && ($phoneNumberId === null || $phoneNumberId === '')) {
-            $wabaId = $this->wabaFromToken($version, $appId, $appSecret, $token);
+        if ($wabaId === null || $wabaId === '') {
+            $wabaId = $this->wabaFromToken($version, $appId, $appSecret, $token)
+                ?? $this->wabaFromBusinesses($version, $token);
         }
 
         $number = $this->phone($version, $token, $wabaId, $phoneNumberId);
@@ -131,8 +132,45 @@ final class MetaEmbeddedSignup
                 continue;
             }
             $ids = $scope['target_ids'] ?? [];
-            if (is_array($ids) && isset($ids[0]) && $ids[0] !== '') {
-                return (string) $ids[0];
+            if (! is_array($ids)) {
+                continue;
+            }
+            foreach ($ids as $id) {
+                if ($id !== null && $id !== '') {
+                    return (string) $id;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function wabaFromBusinesses(string $version, string $token): ?string
+    {
+        $businesses = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/me/businesses", [
+            'fields' => 'id',
+        ]);
+        $rows = $businesses->json('data');
+        if (! is_array($rows)) {
+            return null;
+        }
+
+        foreach ($rows as $business) {
+            $businessId = (string) ($business['id'] ?? '');
+            if ($businessId === '') {
+                continue;
+            }
+            foreach (['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts'] as $edge) {
+                $accounts = Http::withToken($token)->timeout(15)->get("https://graph.facebook.com/{$version}/{$businessId}/{$edge}", [
+                    'fields' => 'id',
+                ]);
+                $found = $accounts->json('data.0.id');
+                if (is_string($found) && $found !== '') {
+                    return $found;
+                }
+                if (is_numeric($found)) {
+                    return (string) $found;
+                }
             }
         }
 
